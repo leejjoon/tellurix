@@ -24,16 +24,21 @@ The FTS atlases test the line physics at 4–10× IGRINS resolution and very hig
 
 ## 5.3 NSO Kitt Peak solar atlases
 
-| Data set | Coverage (cm−1) | Air mass | Windows | Residual rms | Solar-line rms |
-| --- | --- | --- | --: | --: | --: |
-| ftsspec 1990-12-18, file 5 (= photatl, rescaled) | 1876–9091 | 1.985 | 224 × 30 cm−1 | 1.03% | 4.69% |
-| ftsspec 1990-12-18, file 4 | 1876–9091 | 4.73 | 224 | — | — |
-| niratl | 8900–13600 | 1.10 (from the O2 A band) | 188 pages | 1.20% | 3.82% |
-| ftsspec 1983-06-26, files 2 and 3 | 8516–20735 | 5.37, 3.09 | — | 1.67%, 1.62% | — |
+| Data set | Coverage (cm−1) | Air mass | Windows fitted | Flatness, telluric | Flatness, deep | Authors' correction |
+| --- | --- | --- | --: | --: | --: | --- |
+| ftsspec 1990-12-18, file 5 (= photatl, rescaled) | 1876–9091 | 1.985 | 222 of 224 | 0.707% | 1.287% | photatl: 0.781%, 1.262% |
+| ftsspec 1990-12-18, file 4 | 1876–9091 | 4.73 | 215 of 223 | 1.047% | 1.715% | — |
+| niratl | 8900–13600 | 1.10 (from the O2 A band) | 164 of 188 pages | 0.501% | — | solar column: 0.628% |
+| ftsspec 1983-06-26, files 2 and 3 | 8516–20735 | 5.37, 3.09 | 307 of 407, 287 of 406 | 0.943%, 0.833% | 2.19%, 2.03% | — |
 
-- **Source:** Payne Zero (5772 K, log g 4.438, solar metallicity) as disc-integrated flux, fitted with v sin i = 0 to the disc-centre atlases.
-- **The \~1% floor is the stellar model.** The flux/intensity mismatch is 28.5% of the line-floor variance. The Wallace 2011 and IAG residuals correlate at r = 0.996, so the rest belongs to Payne Zero (`solar_floor_split.json`). This was measured at 0.74–0.93 µm only.
+Flatness is the corrected spectrum's rms about a smooth curve at pixels with telluric absorption (T < 0.97) and no solar line, as a median over windows; deep pixels have T < 0.7. The authors' corrections are scored on the same pixels (`score_telluric_correction.py`; `kitt_peak_lowcol_1990_score.json`, `niratl_correction_score.json`).
+
+- **Source:** Payne Zero (5772 K, log g 4.438, solar metallicity) as disc-integrated flux, fitted with v sin i = 0 and a fitted extra broadening to the disc-centre atlases.
+- **The \~1% floor is the stellar model.** The flux/intensity mismatch is 28.5% of the line-floor variance. The Wallace 2011 and IAG residuals correlate at r = 0.996, so the rest belongs to Payne Zero (`solar_floor_split.json`). That was at 0.74–0.93 µm. In the infrared, file 5 against the IAG NIR flux atlas over 4366–9200 cm−1, the mismatch is 17% of the variance, and Payne Zero's lines are about 8% too deep in both (`solar_floor_split_ir.json`).
 - **Air-mass fold.** Folding file 4 onto file 5 is exact for CO and CO2 (≤ 0.01%), and water is low by 0.40–1.18% (saturation). Files 4 and 5 still disagree by about 4%, attributed to the scan-averaged air mass.
+- **Recipe.** Telluric columns, velocity and line spread are fitted on solar-clean pixels (Payne Zero under 1% deep), then pinned while the rest is fitted. Every run uses HITRAN H2O shifts and O2 CIA, and 8800–17600 cm−1 uses the per-line strength table. CO2 line coupling is on for files 4 and 5.
+- **Line widths.** The 1983 campaign's H2O and O2 lines are 5–11% wider than AER's, so niratl is fitted at ×1.11 and the 1983 pair at ×1.06. The 1990 files want no widening. There, the Gaussian on the 0.05 km/s floor in 68 and 84 windows means no extra width is wanted, not an instrument fault (`kitt_peak_1990_lsf_railing.json`).
+- **Boundary-layer water (files 4 and 5).** One ERA5 profile cannot serve both times of day. The two files want the same 1.46 mm of water above 680 hPa, but 0.29 and 0.72 mm below it. A separate scale on the lowest 1 km, pinned per file, takes file 4's water-core residual from −1.63% to −0.34% and its flatness from 1.24% to 1.05%.
 - **Minor species.** Adding OCS and O3 takes the 2030–2060 cm−1 window from 3.75× to 1.47× noise.
 - **O2.** The O2 collision-induced continuum, ported from LBLRTM, agrees with it to 0.13%. It changes the corrected spectra by up to 9.3% at 1.27 µm. The 1983 file pair shows a B/A excess of 1.024–1.027 that two independent atlases do not: IAG 2014 gives 0.980 ± 0.009, Kitt Peak 1989 gives 0.976 ± 0.013, and the lab value is 0.969. AER against HITRAN, line coupling, temperature and line width are each ruled out at under 1%. The paper reports the excess as a property of that file pair.
 
@@ -58,15 +63,15 @@ In every typical and bad case below, the largest residuals sit on stellar lines 
 
 ![](../figures/output/fig_solar_photatl_typical.png){fig-alt="Solar photatl typical" width=100%}
 
-**Figure 5d. A typical solar window, photatl / file 5, 1996–2026 cm−1** (5.0 µm CO, CO2, H2O, O3). It is the median telluric-rich window, with a telluric residual of 0.93%. The photatl solar column is overlaid. corrected − Payne Zero has rms 1.17%, while photatl solar − Payne Zero has 1.66%. The telluric residual is 1.70% on solar lines and 0.72% off them.
+**Figure 5d. A typical solar window, photatl / file 5, 4216–4246 cm−1** (2.37 µm H2O, CH4, CO). It is the median telluric-rich window, with a telluric residual of 0.90%. The photatl solar column is overlaid. corrected − Payne Zero has rms 0.96%, and photatl solar − Payne Zero 0.91%; ours and photatl's differ by 0.62%. The telluric residual is 2.32% on solar lines and 0.60% off them. Telluric CO is pinned at its 4.6 µm value here, because it sits under solar CO lines. In the zoom, Payne Zero draws the 4219.2 cm−1 line too deep, where ours and photatl's agree.
 
 ![](../figures/output/fig_solar_niratl_typical.png){fig-alt="Solar niratl typical" width=100%}
 
-**Figure 5e. A typical niratl window, 10622–10653 cm−1** (0.94 µm water). Its telluric residual is 1.39%, the 52nd percentile. corrected − Payne Zero has rms 2.05%, against 2.37% for the atlas's own solar column. The atlas column dips in saturated water wings where ours stays flat, but ours overshoots by about 7% at 10630.2 cm−1.
+**Figure 5e. A typical niratl window, 10347–10377 cm−1** (0.965 µm water). Its telluric residual is 1.07%, the 52nd percentile. corrected − Payne Zero has rms 1.93%, against 2.12% for the atlas's own solar column. Beside the saturated core at 10373.3 cm−1 the atlas column dips to 0.82 and ours to 0.89. Payne Zero has a line at 10371.4 cm−1 that neither spectrum shows.
 
 ![](../figures/output/fig_solar_o2_worst.png){fig-alt="O2 A band and worst window" width=100%}
 
 **Figure 5f. The O2 A band, and the worst window.**
 
-- **A band** (niratl 13097–13128 cm−1): telluric residual 0.86%. The O2 column is nominal (log scale −0.007) and the corrected spectrum is within about 1% of Payne Zero.
-- **Worst of 254 windows** (file 5, 6706–6736 cm−1, 1.49 µm): 3.10%, against a median of 1.15%. A broad solar line near 6719.6 cm−1 (possibly Mg I 1.488 µm, not yet identified) is too shallow in Payne Zero, and it sits under water lines where the atlas's solar column is interpolated. CO2 is fitted at 4.0× nominal there, probably absorbing that stellar error.
+- **A band** (niratl 13097–13128 cm−1): telluric residual 0.94%. The fitted O2 column is 0.91× the profile's at the adopted air mass of 1.10 (log scale −0.098). The corrected spectrum is within about 1% of Payne Zero, except in two O2 line cores where it dips 3–5%.
+- **Worst of 254 windows** (file 5, 6706–6736 cm−1, 1.49 µm): 3.03%, against a median of 0.98%. A broad solar line near 6719.6 cm−1 (possibly Mg I 1.488 µm, not yet identified) is too shallow in Payne Zero, and it sits under water lines where the atlas's solar column is interpolated. CO2 is fitted at 0.66× nominal there, probably absorbing that stellar error.
