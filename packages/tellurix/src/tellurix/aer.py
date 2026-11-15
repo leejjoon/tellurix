@@ -478,6 +478,11 @@ class AERLineDatabase:
             ratio = jnp.where(isotope_ids == iso, current, ratio)
         return ratio
 
+    def qr_interp_lines(self, temperature, reference_temperature):
+        """The same per-line ratios, under the name ExoJAX 2.6's OpaDirect calls."""
+
+        return self.qr_interp(None, temperature, reference_temperature)
+
 
 def line_optical_depth_bound(
     database: AERLineDatabase,

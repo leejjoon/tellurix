@@ -25,6 +25,7 @@ def test_sparse_core_matches_exojax_values_and_derivatives(mixed_precision):
         gamma_self=np.array([0.3, 0.4, 0.2]),
         A=np.array([0.1, 0.2, 0.3]),
         qr_interp=lambda isotope, temperature, reference: (temperature / reference)**1.5,
+        qr_interp_lines=lambda temperature, reference: (temperature / reference) ** 1.5,
     )
     grid = np.linspace(4998., 5003., 801)
     original = OpaDirect(database, grid)
@@ -78,6 +79,7 @@ def test_sparse_direct_applies_hitran_air_pressure_shift():
         delta_air=np.array([0.1]),
         A=np.array([0.1]),
         qr_interp=lambda isotope, temperature, reference: (temperature / reference)**1.5,
+        qr_interp_lines=lambda temperature, reference: (temperature / reference) ** 1.5,
     )
     grid = np.linspace(4999.7, 5000.3, 1201)
     shifted = SparseCoreDirect(database, grid, pressure_shift=True)
@@ -115,6 +117,7 @@ def test_sparse_direct_holds_no_line_by_grid_matrix():
         gamma_self=np.full(400, 0.3), A=np.full(400, 0.1),
         delta_air=np.full(400, -0.01),
         qr_interp=lambda isotope, temperature, reference: (temperature / reference) ** 1.5,
+        qr_interp_lines=lambda temperature, reference: (temperature / reference) ** 1.5,
     )
     grid = np.linspace(4998.0, 5003.0, 2000)
     calculator = SparseCoreDirect(database, grid, pressure_shift=True)
@@ -157,6 +160,7 @@ def test_core_list_matches_the_dense_selection_it_replaced():
         gamma_self=np.full(count, 0.3), A=np.full(count, 0.1),
         delta_air=rng.uniform(-0.02, 0.0, count),
         qr_interp=lambda isotope, temperature, reference: (temperature / reference) ** 1.5,
+        qr_interp_lines=lambda temperature, reference: (temperature / reference) ** 1.5,
     )
     grid = np.linspace(4998.0, 5003.0, 1500)
     for pressure_shift in (False, True):
@@ -184,6 +188,7 @@ def _coupled_database(y=0.02, g=0.0):
         gamma_air=np.array([0.07]), gamma_self=np.array([0.09]),
         delta_air=np.array([0.0]), A=np.array([0.0]),
         qr_interp=lambda isotope, temperature, reference: (temperature / reference) ** 1.5,
+        qr_interp_lines=lambda temperature, reference: (temperature / reference) ** 1.5,
         has_line_coupling=True,
         coupling=lambda temperature, pressure: (jnp.array([y]) * pressure / 1.01325,
                                                 1.0 + jnp.array([g]) * (pressure / 1.01325) ** 2),
@@ -251,6 +256,7 @@ def _water_database():
         gamma_air=np.array([0.07, 0.08, 0.09]), gamma_self=np.array([0.3, 0.4, 0.2]),
         A=np.array([0.1, 0.2, 0.3]), delta_air=np.array([-0.01, 0.005, -0.02]),
         qr_interp=lambda isotope, temperature, reference: (temperature / reference) ** 1.5,
+        qr_interp_lines=lambda temperature, reference: (temperature / reference) ** 1.5,
     )
 
 
