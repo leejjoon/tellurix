@@ -286,8 +286,8 @@ finer Payne Zero bands in `data/stellar/iag_nir/`, which `--iag nir` selects
 (`--stellar-directory`); a band in `data/stellar/` would change every other fit's source.
 Median flatness 1.19% (deep 2.32%). On file 5's pixels it is less flat than file 5
 (`scripts/compare_iag_nir_file5.py`), but cut to file 5's sinc it is unchanged, and it carries
-four times file 5's optical depth: per unit depth it is the better correction in 65 of 66
-windows. Its saturated cores sit ~0.2% above zero, and at 7216 and 7336 the atlas has a
+four times file 5's optical depth: per unit depth it is the better correction in 62 of 63
+windows (rerun 2026-11-26 against the promoted file 5). Its saturated cores sit ~0.2% above zero, and at 7216 and 7336 the atlas has a
 12-19% pedestal: do not use those windows. The flatness score's helpers, and the sinc
 truncation, are `tellurix_fts.flatness`.
 **The Kurucz et al. 1984 flux atlas (`fluxatl`) is fitted scan by scan** (§4u,

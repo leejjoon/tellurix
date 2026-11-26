@@ -1710,9 +1710,10 @@ share (packages/tellurix-fts/CLAUDE.md), not a list to swap. ph10075's weak line
 The IAG VIS atlas (`spvis`, Reiners et al. 2016, A&A 587, A65) co-adds 1190 scans from
 nine days of 2014, March to July. Each 10-scan package (~15 min) was shifted by the
 Sun-observer radial velocity into the solar frame before averaging, so each package's
-telluric lines sit at -v_r: -0.3 to -0.7 km/s in March-April, ~0 in July. The days also
-differ in water (7.5-13 mm against 20-25 mm in ERA5) and temperature (279-287 K against 296
-K). Fitted as one atmosphere at one velocity, the corrected atlas was 1.94% from Baker,
+telluric lines sit at -v_r: -0.3 to -0.7 km/s in March-April, ~0 in July. The two groups
+of days also differ in their atmospheres, both taken from ERA5: 7.5-13 mm of vertical water
+on the five March-April days against 20-25 mm on the four July days, and 279-287 K against
+296 K in the lowest layer (per-day table in `docs/iag_coadd_water.md`). Fitted as one atmosphere at one velocity, the corrected atlas was 1.94% from Baker,
 Blake & Reiners 2020's telluric-free IAG atlas at telluric pixels, against ~0.3% for the
 same fit of one of their spectra. The pilot residuals were the smeared line shapes.
 
@@ -1883,17 +1884,23 @@ By region: 0.89% at 4366-5000, 1.49% at 5000-6000, 1.61% at 6000-7000, 1.19% at
 
 **Against Kitt Peak file 5, the overlap** (`scripts/compare_iag_nir_file5.py` ->
 `docs/iag_nir_file5_comparison.json`). Each atlas scored on its own pixels, IAG NIR is less
-flat (1.27% against 0.86% over 80 shared windows). On file 5's pixels, 66 windows:
+flat (1.27% against 0.86% over 80 shared windows, file 5 as it was before its clean-pixel
+refit). On file 5's pixels, rerun 2026-11-26 against the promoted file 5 (the clean-pixel
+refit of 2026-10-25 with the pinned `H2O_LOW` of 2026-11-09), 63 windows:
 
-| | telluric | deep |
+| | telluric | deep (20 windows) |
 |---|---|---|
-| IAG, native | 1.43% | 4.02% |
-| IAG, cut to file 5's sinc | 1.43% | 3.98% |
-| file 5, ours | 0.85% | 1.59% |
-| file 5, the authors' (photatl) | 0.89% | 1.73% |
-| median optical depth, IAG / file 5 | 0.27 / 0.077 | 1.55 / 0.42 |
-| score per unit optical depth, IAG / file 5 | 5.8 / 10.6 | 2.9 / 3.7 |
-| windows where IAG is better per unit depth | 65 of 66 | 18 of 21 |
+| IAG, native | 1.43% | 4.07% |
+| IAG, cut to file 5's sinc | 1.42% | 4.05% |
+| file 5, ours | 0.71% | 1.34% |
+| file 5, the authors' (photatl) | 0.82% | 1.69% |
+| median optical depth, IAG / file 5 | 0.27 / 0.076 | 1.58 / 0.41 |
+| score per unit optical depth, IAG / file 5 | 5.9 / 9.2 | 3.0 / 3.4 |
+| windows where IAG is better per unit depth | 62 of 63 | 14 of 20 |
+
+Against the old file 5 (0.85% telluric, 1.59% deep, 66 windows) the same comparison gave
+65 of 66 and 18 of 21: the refit made file 5 flatter and the conclusion stands at telluric
+pixels, more weakly at deep ones.
 
 Resolution is not it: cutting IAG to file 5's sinc (`tellurix_fts.flatness.truncate_to_sinc`,
 exact for IAG's longer boxcar) changes nothing, because pressure-broadened telluric lines
