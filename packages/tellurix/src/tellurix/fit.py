@@ -15,6 +15,11 @@ from .model import ArrayOpacityBackend, LinearizedOpacityBackend, TelluricModel
 from .types import SpectralOrder, TelluricParameters
 
 
+@jax.jit
+def _pack_value_and_gradient(value, gradient):
+    return jnp.concatenate([jnp.reshape(value, (1,)), gradient])
+
+
 _MAX_PROJECTED_SCALED_GRADIENT = 1.0
 
 
@@ -306,7 +311,10 @@ class OrderObjective:
 
     def __call__(self, vector: np.ndarray) -> tuple[float, np.ndarray]:
         value, gradient = self._value_and_grad(self._constants, jnp.asarray(vector), *self._data)
-        return float(value), np.asarray(gradient, dtype=float)
+        # One device-to-host copy instead of two. Each copy costs ~1.3 ms on
+        # JAX 0.11 (0.3 ms on 0.6), and L-BFGS-B calls this every iteration.
+        packed = np.asarray(_pack_value_and_gradient(value, gradient), dtype=float)
+        return float(packed[0]), packed[1:]
 
     def hessian(self, vector: np.ndarray) -> np.ndarray:
         """Second derivatives of the objective at one full parameter vector."""

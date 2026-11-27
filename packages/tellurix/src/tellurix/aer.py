@@ -11,6 +11,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from .hitran import PressureShiftTable
+from .interpolation import interp, searchsorted
 from .line_strength import LineStrengthTable
 from .types import AtmosphereProfile
 
@@ -428,7 +429,7 @@ class AERLineDatabase:
         """
 
         reference = jnp.asarray(COUPLING_TEMPERATURES_K)
-        upper = jnp.clip(jnp.searchsorted(reference, temperature_k, side="left"), 1, 3)
+        upper = jnp.clip(searchsorted(reference, temperature_k, side="left"), 1, 3)
         y, g = jnp.asarray(self.coupling_y), jnp.asarray(self.coupling_g)
         span = reference[upper] - reference[upper - 1]
         offset = temperature_k - reference[upper]
@@ -472,7 +473,7 @@ class AERLineDatabase:
         for iso in self.uniqiso:
             temperatures = self._partition_temperature[iso]
             values = self._partition_value[iso]
-            current = jnp.interp(temperature, temperatures, values) / jnp.interp(
+            current = interp(temperature, temperatures, values) / interp(
                 reference_temperature, temperatures, values
             )
             ratio = jnp.where(isotope_ids == iso, current, ratio)

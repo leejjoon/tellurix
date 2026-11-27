@@ -10,6 +10,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from .interpolation import interp
 from .types import AtmosphereProfile, SpectralOrder, TelluricParameters
 
 _C_KMS = 299792.458
@@ -738,7 +739,7 @@ class TelluricModel:
 
         wavelength_hi = 1.0e7 / self.wavenumber_cm1
         if order.source_flux_model_grid is None:
-            source_hi = jnp.interp(wavelength_hi, wavelength, jnp.asarray(order.source_flux))
+            source_hi = interp(wavelength_hi, wavelength, jnp.asarray(order.source_flux))
         else:
             model_source = jnp.asarray(order.source_flux_model_grid)
             if model_source.shape != (self.wavenumber_cm1.size,):
@@ -763,14 +764,14 @@ class TelluricModel:
                 shifted_wavelength[-1:] + 0.5 * (shifted_wavelength[-1:] - shifted_wavelength[-2:-1]),
             ]
         )
-        center = jnp.interp(shifted_wavelength, wavelength_hi[::-1], convolved_hi[::-1])
+        center = interp(shifted_wavelength, wavelength_hi[::-1], convolved_hi[::-1])
         if self.pixel_integration == "point":
             # A Fourier transform spectrometer delivers point samples of a
             # band-limited function; averaging over a notional pixel would add
             # a low-pass filter the instrument never applied.
             pixel_average = center
         else:
-            left = jnp.interp(pixel_edges[:-1], wavelength_hi[::-1], convolved_hi[::-1])
-            right = jnp.interp(pixel_edges[1:], wavelength_hi[::-1], convolved_hi[::-1])
+            left = interp(pixel_edges[:-1], wavelength_hi[::-1], convolved_hi[::-1])
+            right = interp(pixel_edges[1:], wavelength_hi[::-1], convolved_hi[::-1])
             pixel_average = (left + 4.0 * center + right) / 6.0
         return chebyshev_continuum(parameters.continuum_coeffs, x) * pixel_average

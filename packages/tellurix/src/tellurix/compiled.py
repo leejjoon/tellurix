@@ -40,7 +40,10 @@ def hoist_constants(fun, *example_args):
         flat = jax.tree_util.tree_leaves(args)
         return jax.tree_util.tree_unflatten(output, jax.core.eval_jaxpr(jaxpr, constants, *flat))
 
-    return run, list(closed.consts)
+    # Recent JAX hands some constants back as host arrays (TypedNdArray); passed
+    # as operands they would be copied to the device on every call, which on
+    # an IGRINS order costs more than the gradient itself (6.0 against 2.4 ms).
+    return run, [jax.device_put(c) for c in closed.consts]
 
 
 def enable_compilation_cache(directory) -> None:
