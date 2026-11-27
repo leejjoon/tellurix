@@ -798,6 +798,12 @@ def tellurix_part(args) -> None:
         live_objective = OrderObjective(model, order, degree + 1)
         record["T6_value_and_grad_live"] = measure(live_objective, np.asarray(truth_vector))
         record["T7_value_and_grad_precomputed"] = measure(objective, np.asarray(truth_vector))
+        # The same compiled function with device arrays in and out: T7 above also
+        # pays the host round trip OrderObjective.__call__ makes (NumPy in, float
+        # and NumPy gradient out), which a fit pays every iteration; this does not.
+        record["T7_value_and_grad_precomputed_device"] = measure(
+            lambda v: objective._value_and_grad(objective._constants, v, *objective._data),
+            jnp.asarray(truth_vector))
         warm_precompute = []
         for _ in range(3):
             started = time.perf_counter()
@@ -807,7 +813,8 @@ def tellurix_part(args) -> None:
         print(f"T6 vag live {record['T6_value_and_grad_live']['median_s'] * 1e3:.2f} ms "
               f"(first {record['T6_value_and_grad_live']['first_call_s']:.1f} s); T7 precompute "
               f"{statistics.median(warm_precompute):.3f} s, vag pre "
-              f"{record['T7_value_and_grad_precomputed']['median_s'] * 1e3:.3f} ms", flush=True)
+              f"{record['T7_value_and_grad_precomputed']['median_s'] * 1e3:.3f} ms (device only "
+              f"{record['T7_value_and_grad_precomputed_device']['median_s'] * 1e3:.3f} ms)", flush=True)
 
         # A1: gradient over forward.
         record["A1_grad_over_forward"] = {
