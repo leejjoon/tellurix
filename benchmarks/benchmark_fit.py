@@ -120,7 +120,10 @@ def main() -> None:
         shared = OrderObjective(fit_model, order, degree + 1) if share else None
         current, iterations = start, 0
         for stage in STAGES:
-            result = fit_order(fit_model, order, current, bounds_for(stage, current), objective=shared)
+            # No covariance: the 2026-09-17 numbers predate it, and the Hessian of
+            # the live kernel alone exceeds a 32 GB card (docs/performance.md).
+            result = fit_order(fit_model, order, current, bounds_for(stage, current), objective=shared,
+                               covariance=False)
             current, iterations = result.parameters, iterations + result.iterations
         return time.perf_counter() - started, current, iterations
 
