@@ -755,15 +755,17 @@ def _fit_window(settings: WindowSettings, paths: DataPaths, *, stellar_directory
                              for name in model.species}),
         accuracy_mode="fast", max_lsf_sigma_kms=4.0,
         pixel_integration=model.pixel_integration, instrument=instrument)
-    stellar_only_pixels = np.asarray(star_only_model.predict(order, result.parameters))
 
     # Refreezing at the fitted parameters is exact there -- the expansion's
-    # offset from its own reference is zero -- and it reuses the compilation.
+    # offset from its own reference is zero. The three evaluations are compiled
+    # together: called eagerly, each of their ~100 operations is compiled on its
+    # own for every new window shape, ~8 s a window.
     exact_model = model.precompute_opacity(result.parameters,
                                            negative_tolerance=settings.negative_tolerance)
-    exact_flux = np.asarray(exact_model.predict(order, result.parameters))
-    exact_transmission = np.asarray(
-        exact_model.transmission(result.parameters, order.zenith_angle_deg))
+    evaluate = jax.jit(lambda p: (star_only_model.predict(order, p), exact_model.predict(order, p),
+                                  exact_model.transmission(p, order.zenith_angle_deg)))
+    stellar_only_pixels, exact_flux, exact_transmission = (
+        np.asarray(a) for a in evaluate(result.parameters))
     continuum_pixels = np.asarray(chebyshev_continuum(
         result.parameters.continuum_coeffs,
         np.linspace(-1.0, 1.0, len(order.wavelength_vacuum_nm))))

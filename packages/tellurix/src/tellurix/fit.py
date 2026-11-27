@@ -275,6 +275,7 @@ class OrderObjective:
         # Over the full parameter vector, so one compilation serves every stage
         # and every choice of free set; the caller slices out what it needs.
         self._hessian = jax.jit(jax.hessian(run, argnums=1))
+        self._products = None
 
     def _bind(self, order: SpectralOrder) -> None:
         self.order = order
@@ -315,6 +316,26 @@ class OrderObjective:
         # JAX 0.11 (0.3 ms on 0.6), and L-BFGS-B calls this every iteration.
         packed = np.asarray(_pack_value_and_gradient(value, gradient), dtype=float)
         return float(packed[0]), packed[1:]
+
+    def products(self, vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Model flux on the pixels and transmission on the model grid, compiled once.
+
+        Run eagerly, ``predict`` dispatches ~100 operations that JAX compiles one
+        by one; on JAX 0.11 that is ~8 s for a stage that otherwise takes under
+        one. ``predict`` reads only the wavelengths and the source, which
+        :meth:`rebind` requires to be unchanged, so the order may be captured.
+        """
+        if self._products is None:
+            model, order, codec = self.model, self.order, self.codec
+
+            def products(vector, zenith_angle_deg):
+                parameters = codec.unpack(vector)
+                return (model.predict(order, parameters, zenith_angle_deg=zenith_angle_deg),
+                        model.transmission(parameters, zenith_angle_deg))
+
+            self._products = jax.jit(products)
+        flux, transmission = self._products(jnp.asarray(vector), self._data[3])
+        return np.asarray(flux), np.asarray(transmission)
 
     def hessian(self, vector: np.ndarray) -> np.ndarray:
         """Second derivatives of the objective at one full parameter vector."""
@@ -438,7 +459,7 @@ def fit_order(
         result = FixedResult()
 
     parameters = codec.unpack(jnp.asarray(final_vector))
-    model_flux = np.asarray(model.predict(order, parameters))
+    model_flux, transmission = objective.products(final_vector)
     residuals = np.asarray(order.flux) - model_flux
     if covariance:
         covariance_matrix, correlation, condition, at_bound = _uncertainty(
@@ -453,7 +474,7 @@ def fit_order(
         correlation=correlation,
         condition_number=condition,
         at_bound=at_bound,
-        transmission=np.asarray(model.transmission(parameters, order.zenith_angle_deg)),
+        transmission=transmission,
         model_flux=model_flux,
         residuals=residuals,
         success=converged,

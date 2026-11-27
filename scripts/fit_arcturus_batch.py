@@ -151,6 +151,7 @@ def physics_record(root: Path, continuum_version: str | None = None,
 
 def run_one(window, epoch, args, root):
     """Fit one page-epoch and export its corrected spectrum."""
+    import jax
     import jax.numpy as jnp
     from tellurix import (
         DataPaths,
@@ -330,21 +331,21 @@ def run_one(window, epoch, args, root):
         ArrayOpacityBackend({s: np.zeros((len(profile.temperature_k), grid.size)) for s in model.species}),
         accuracy_mode="fast", max_lsf_sigma_kms=PHYSICS["max_lsf_sigma_kms"],
         pixel_integration=PHYSICS["pixel_integration"], instrument=instrument)
-    stellar_only_pixels = np.asarray(star_only.predict(order, result.parameters))
+    # Everything saved is re-evaluated without the precomputation's
+    # approximation. Refreezing at the fitted parameters is exact there -- the
+    # expansion's offset from its own reference is zero. The three evaluations
+    # are compiled together: called eagerly, each of their ~100 operations is
+    # compiled on its own for every new page shape, ~8 s a page.
+    exact_model = model.precompute_opacity(parameters)
+    evaluate = jax.jit(lambda p: (star_only.predict(order, p), exact_model.predict(order, p),
+                                  exact_model.transmission(p, order.zenith_angle_deg)))
+    stellar_only_pixels, exact_flux, exact_transmission = (np.asarray(a) for a in evaluate(parameters))
 
     mark("star_only")
     order_idx = np.argsort(1.0e7 / np.asarray(order.wavelength_vacuum_nm))
     nu = (1.0e7 / np.asarray(order.wavelength_vacuum_nm))[order_idx]
     mask = np.asarray(order.mask)[order_idx]
     obs = np.asarray(order.flux)[order_idx]
-    # Everything saved is re-evaluated without the precomputation's
-    # approximation. Refreezing at the fitted parameters is exact there -- the
-    # expansion's offset from its own reference is zero -- and reuses the
-    # compilation, so this costs milliseconds rather than the half minute an
-    # eager call to the uncompiled kernel would.
-    exact_model = model.precompute_opacity(parameters)
-    exact_flux = np.asarray(exact_model.predict(order, parameters))
-    exact_transmission = np.asarray(exact_model.transmission(parameters, order.zenith_angle_deg))
     # The same continuum predict() applies, on predict's own axis: x runs over
     # [-1, 1] with the order's ascending wavelength, which is descending
     # wavenumber, so it is reversed below along with everything else.
