@@ -175,7 +175,9 @@ def measure() -> dict:
                 values = jnp.real(asymptotic_wofz(jnp.maximum(jnp.abs(x), 11.0).astype(jnp.float32),
                                                   aa.astype(jnp.float32))).astype(x.dtype)
             return jnp.sum(values * weight[:, None], axis=0)
-        return jax.jit(lambda: jax.vmap(one)(temperature, pressure, pself))
+        # One layer at a time: under vmap over all 12 layers, JAX 0.11 materializes
+        # a 9 GB intermediate for the Algorithm 916 branch and exhausts a 32 GB card.
+        return jax.jit(lambda: jax.lax.map(lambda tps: one(*tps), (temperature, pressure, pself)))
 
     def core_branch(t, p, s):
         scale, a, weight = line_parameters(t, p, s)
