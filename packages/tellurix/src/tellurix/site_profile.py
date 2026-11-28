@@ -31,7 +31,22 @@ AFGL_DIRECTORY = Path(__file__).resolve().parent / "afgl"
 # Gases whose abundance has trended, as dry-air volume mixing ratios at the
 # surface. Everything else comes from the AFGL standard atmosphere. The 1993-94
 # column is the epoch of the Hinkle, Wallace & Livingston Arcturus atlas;
-# 1990-12 is the epoch of the NSO solar spectra. NOAA GML global annual means.
+# 1990-12 is the epoch of the NSO solar spectra.
+#
+# These are approximate, and only some are NOAA GML global annual means
+# (gml.noaa.gov/ccgg/trends, files *_annmean_gl.txt, checked 2026-11-28):
+#   1983 CO2 342.5   global 342.53                    -- matches
+#   1990 CO2 354.4   global 354.06; Mauna Loa 354.45  -- Mauna Loa
+#   1990 CH4 1714    global 1714.43                   -- matches
+#   1994 CO2 357.0   global 358.33 (1993: 356.83)     -- 0.4% low
+#   1994 CH4 1720    global 1742.08 (1993: 1736.48)   -- 1.3% low
+#   2020 CO2 414.0   global 412.44; Mauna Loa 414.21  -- Mauna Loa
+#   2020 CH4 1870    global 1878.78                   -- close
+#   2020 N2O 333     global 333.01                    -- matches
+# NOAA's global N2O starts in 2001, so the 1990 and 1994 N2O values have no
+# NOAA global counterpart and their source is not recorded. Every column these
+# seed is fitted, so changing them would only move starting points; they are
+# kept as-is so that existing runs reproduce.
 EPOCH_SURFACE_VMR = {
     # For niratl and ftsspec_830626_{2,3}, 1983 June. CO2 is NOAA GML's global
     # annual mean (342.53 ppm). Its global CH4 starts in 1984 (1644.84 ppb) and
