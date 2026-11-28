@@ -158,8 +158,15 @@ class ExoJAXOpacityBackend:
         return jnp.concatenate(parts, axis=0)
 
     def cross_sections(self, temperature_k, pressure_bar, partial_pressure_bar):
+        all_temperature, all_pressure = temperature_k, pressure_bar
         result = {}
         for species, calculator in self.calculators.items():
+            # Per-species mappings when the profile gives a species its own
+            # layer state (tellurix.model._line_state); shared arrays otherwise.
+            temperature_k = (all_temperature[species] if isinstance(all_temperature, Mapping)
+                             else all_temperature)
+            pressure_bar = (all_pressure[species] if isinstance(all_pressure, Mapping)
+                            else all_pressure)
             # OpaDirect is the only ExoJAX 2.5 calculator with a Pself argument.
             if getattr(calculator, "method", None) == "lpf":
                 if self.vectorize_layers:

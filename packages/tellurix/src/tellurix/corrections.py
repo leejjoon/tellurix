@@ -240,6 +240,9 @@ def build_lblrtm_correction(
     water_self = np.maximum(all_tau - no_self_tau, 0.0)
     water_foreign = np.maximum(all_tau - no_foreign_tau, 0.0)
 
+    if profile.has_species_state:
+        raise ValueError("LBLRTM gives every gas one state per layer, so a correction cannot "
+                         "be built from a profile whose species have their own")
     pressure = jnp.asarray(profile.pressure_layer_bar)
     partial_pressure = {
         species: pressure * jnp.asarray(profile.vmr[species]) for species in opacity.species

@@ -49,7 +49,7 @@ def test_the_written_file_reads_back_top_to_bottom(tmp_path):
 
 
 def test_weighted_layers_are_what_finer_layers_add_up_to():
-    """Curtis-Godson averages are additive, which centre samples are not.
+    """Air-weighted layer averages are additive, which centre samples are not.
 
     Merging fine layers by their air columns must give the coarse layer's
     amounts and air-weighted pressure, because both are integrals of the same

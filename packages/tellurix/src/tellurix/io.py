@@ -24,7 +24,8 @@ def load_atmosphere_csv(path: str | Path) -> AtmosphereProfile:
     Any column outside the required/physical columns is interpreted as a
     molecule name containing a volume mixing ratio. An optional
     ``pressure_bar`` column is each layer's air-weighted mean pressure
-    (``AtmosphereProfile.mean_pressure_bar``).
+    (``AtmosphereProfile.mean_pressure_bar``); ``pressure_bar_<SPECIES>`` and
+    ``temperature_k_<SPECIES>`` columns are a species' own layer state.
     """
 
     with Path(path).open(newline="", encoding="utf-8") as stream:
@@ -42,7 +43,12 @@ def load_atmosphere_csv(path: str | Path) -> AtmosphereProfile:
     if not np.allclose(bottom[:-1], top[1:], rtol=1.0e-10, atol=0.0):
         raise ValueError("adjacent pressure edges are not contiguous")
     edges = np.concatenate([top[:1], bottom])
-    species = sorted(columns - _NON_SPECIES_COLUMNS)
+    # A species' own layer state (``AtmosphereProfile.species_pressure_bar``),
+    # written by ``weighted_layers(absorber_weighted=...)``.
+    own_pressure = {c[len("pressure_bar_"):]: c for c in columns if c.startswith("pressure_bar_")}
+    own_temperature = {c[len("temperature_k_"):]: c for c in columns if c.startswith("temperature_k_")}
+    species = sorted(columns - _NON_SPECIES_COLUMNS - set(own_pressure.values())
+                     - set(own_temperature.values()))
     if not species:
         raise ValueError("atmosphere CSV must include at least one molecule VMR column")
 
@@ -60,6 +66,10 @@ def load_atmosphere_csv(path: str | Path) -> AtmosphereProfile:
         gravity_m_s2=optional_column("gravity_m_s2", 9.80665),
         mean_pressure_bar=(np.asarray([float(row["pressure_bar"]) for row in rows])
                            if "pressure_bar" in columns else None),
+        species_pressure_bar={name.upper(): [float(row[c]) for row in rows]
+                              for name, c in own_pressure.items()} or None,
+        species_temperature_k={name.upper(): [float(row[c]) for row in rows]
+                               for name, c in own_temperature.items()} or None,
     )
 
 

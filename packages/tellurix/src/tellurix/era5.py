@@ -100,16 +100,20 @@ def station_pressure_from_era5(column, site_altitude_km):
 
 
 def build_era5_profile(column, surface_pressure_hpa, site_altitude_km, dry_vmr, edges_km,
-                  layering="weighted"):
+                  layering="weighted", absorber_weighted=()):
     """Layers above the site, with ERA5's temperature and water.
 
     ERA5 is level data, as LBLRTM's input is: temperature is interpolated
     linearly in height between levels and water in its log, and ``layering``
     either averages the resulting atmosphere over each layer
     (``tellurix.site_profile.weighted_layers``) or samples it at the centre,
-    as every profile before 2026-10 did.
+    as every profile before 2026-10 did. ``absorber_weighted`` names species
+    that also get their own amount-weighted layer state
+    (``weighted_layers``); it needs ``layering="weighted"``.
     """
 
+    if absorber_weighted and layering != "weighted":
+        raise ValueError("absorber-weighted states need layering='weighted'")
     edges = np.asarray(edges_km, dtype=float)
     site_m = site_altitude_km * 1000.0
     above = column["height_m"] > site_m
@@ -137,7 +141,7 @@ def build_era5_profile(column, surface_pressure_hpa, site_altitude_km, dry_vmr, 
         fine_pressure = np.exp(log_pressure)
         fine_water = np.exp(np.interp(fine, height_km, np.log(np.maximum(water_profile, 1.0e-12))))
         profile = weighted_layers(fine, fine_pressure, fine_temperature, fine_water,
-                                  dry_vmr, site_altitude_km, edges)
+                                  dry_vmr, site_altitude_km, edges, absorber_weighted)
         density = fine_pressure * 1000.0 / (_BOLTZMANN_ERG_K * fine_temperature) * fine_water
         water_column = float(np.sum(0.5 * (density[1:] + density[:-1]) * np.diff(fine))) * 1.0e5
         profile["_precipitable_water_mm"] = water_column * _WATER_MOLAR_MASS_G_MOL / _AVOGADRO * 10.0

@@ -111,6 +111,9 @@ def write_tape5(
     code (ppmv by volume).
     """
 
+    if profile.has_species_state:
+        raise ValueError("LBLRTM gives every gas one state per layer; this profile gives "
+                         "some species their own")
     available = set(profile.vmr)
     unsupported = available - set(_LBLRTM_SPECIES)
     if unsupported:

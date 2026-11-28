@@ -121,7 +121,12 @@ class OpacityBackend(Protocol):
         pressure_bar: jnp.ndarray,
         partial_pressure_bar: Mapping[str, jnp.ndarray],
     ) -> Mapping[str, jnp.ndarray]:
-        """Return cross sections in cm2/molecule with shape (layer, wavenumber)."""
+        """Return cross sections in cm2/molecule with shape (layer, wavenumber).
+
+        ``temperature_k`` and ``pressure_bar`` are per-layer arrays shared by
+        every species, or mappings from species to its own arrays when the
+        profile gives a species its own layer state (see :func:`_line_state`).
+        """
 
 
 class ContinuumBackend(Protocol):
@@ -253,6 +258,24 @@ class BoxcarFTSInstrumentProfile:
             return convolved
         half_width = int(np.ceil(5.0 * self.max_residual_sigma_kms / velocity_step_kms))
         return _gaussian_convolve(convolved, parameters.lsf_sigma_kms, velocity_step_kms, half_width)
+
+
+def _line_state(profile: AtmosphereProfile, species):
+    """``(temperature, pressure, own_pressure)`` for the line opacity of ``species``.
+
+    Shared arrays when no species has its own layer state, which hands the
+    backend exactly what it was always given; per-species mappings otherwise.
+    ``own_pressure`` maps every species to the pressure its self-broadening
+    partial pressure is formed from.
+    """
+
+    if not profile.has_species_state:
+        temperature = jnp.asarray(profile.temperature_k)
+        pressure = jnp.asarray(profile.pressure_layer_bar)
+        return temperature, pressure, {s: pressure for s in species}
+    temperature = {s: jnp.asarray(profile.line_temperature_k(s)) for s in species}
+    pressure = {s: jnp.asarray(profile.line_pressure_bar(s)) for s in species}
+    return temperature, pressure, pressure
 
 
 def _nonnegative(cross_sections):
@@ -452,6 +475,10 @@ class TelluricModel:
             raise ValueError("a correction requires accuracy_mode='mt_ckd' or 'lblrtm_corrected'")
         if accuracy_mode == "lblrtm_corrected" and correction is None:
             raise ValueError("accuracy_mode='lblrtm_corrected' requires a correction template")
+        if accuracy_mode == "lblrtm_corrected" and profile.has_species_state:
+            # The template is LBLRTM minus tellurix on one shared state per layer.
+            raise ValueError("an LBLRTM correction cannot be applied to a profile whose "
+                             "species have their own layer state")
         if accuracy_mode == "lblrtm_corrected" and continuum is not None:
             raise ValueError("LBLRTM-corrected mode already includes the H2O continuum")
         if accuracy_mode == "mt_ckd" and (continuum is None) == (correction is None):
@@ -545,12 +572,11 @@ class TelluricModel:
             raise ValueError("relative_step must lie between zero and one")
         if not negative_tolerance >= 0.0:
             raise ValueError("negative_tolerance must be nonnegative")
-        pressure = jnp.asarray(self.profile.pressure_layer_bar)
+        temperature, pressure, own = _line_state(self.profile, self.opacity.species)
         vmr_scaled = self._scaled_vmr({} if parameters is None else parameters.log_column_scales)
         reference = {
-            species: pressure * vmr_scaled[species] for species in self.opacity.species
+            species: own[species] * vmr_scaled[species] for species in self.opacity.species
         }
-        temperature = jnp.asarray(self.profile.temperature_k)
         # One compilation, reused for all three evaluations here and for every
         # later call on this model. Called eagerly the kernel dispatches
         # operation by operation and costs more than the whole fit it is meant
@@ -624,13 +650,12 @@ class TelluricModel:
     def vertical_optical_depth(self, parameters: TelluricParameters) -> jnp.ndarray:
         """The whole column's optical depth at zenith, summed over layers."""
 
-        pressure = jnp.asarray(self.profile.pressure_layer_bar)
+        temperature, pressure, own = _line_state(self.profile, self.opacity.species)
         vmr_scaled = self._scaled_vmr(parameters.log_column_scales)
         partial_pressure = {
-            species: pressure * vmr_scaled[species] for species in self.opacity.species
+            species: own[species] * vmr_scaled[species] for species in self.opacity.species
         }
-        xs = _nonnegative(self.opacity.cross_sections(
-            jnp.asarray(self.profile.temperature_k), pressure, partial_pressure))
+        xs = _nonnegative(self.opacity.cross_sections(temperature, pressure, partial_pressure))
         air_column = jnp.asarray(self.profile.air_column_cm2)
         tau = jnp.zeros((air_column.size, self.wavenumber_cm1.size))
         if self.continuum is not None:
@@ -668,13 +693,12 @@ class TelluricModel:
     def species_vertical_optical_depth(self, parameters: TelluricParameters) -> dict[str, jnp.ndarray]:
         """Each absorber's, and the continuum's, zenith optical depth, summed over layers."""
 
-        pressure = jnp.asarray(self.profile.pressure_layer_bar)
+        temperature, pressure, own = _line_state(self.profile, self.opacity.species)
         vmr_scaled = self._scaled_vmr(parameters.log_column_scales)
         partial_pressure = {
-            species: pressure * vmr_scaled[species] for species in self.opacity.species
+            species: own[species] * vmr_scaled[species] for species in self.opacity.species
         }
-        xs = _nonnegative(self.opacity.cross_sections(
-            jnp.asarray(self.profile.temperature_k), pressure, partial_pressure))
+        xs = _nonnegative(self.opacity.cross_sections(temperature, pressure, partial_pressure))
         air_column = jnp.asarray(self.profile.air_column_cm2)
 
         def collapse(tau: jnp.ndarray) -> jnp.ndarray:

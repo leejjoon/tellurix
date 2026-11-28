@@ -57,8 +57,11 @@ AFGL_MODELS = ("tropical", "midlatitude_summer", "midlatitude_winter",
 DEFAULT_EDGES_KM = (0.0, 0.3, 0.7, 1.2, 1.8, 2.6, 3.6, 5.0, 7.0, 10.0, 14.0, 20.0, 30.0)
 
 # How a layer's state is formed from the atmosphere it spans. "weighted" is
-# LBLRTM's Curtis-Godson averaging (lblatm.f90, ALAYER and FPACK): pressure and
-# temperature weighted by air density, every gas's amount integrated. "centre"
+# LBLRTM's layer averaging (lblatm.f90, ALAYER and FPACK): pressure and
+# temperature weighted by air density, the same for every gas, and every gas's
+# amount integrated. (The Curtis-Godson approximation proper weights each gas
+# by its own amount; ``weighted_layers(absorber_weighted=...)`` adds that for
+# the species named.) "centre"
 # samples the layer centre and is how every profile before 2026-10 was built.
 # Against a 150-layer reference on two ERA5 nights, after the column scales are
 # fitted, the 12 default layers are off by 0.04-0.06% (weighted) and 0.05-0.20%
@@ -73,6 +76,10 @@ DryVMR = Union[float, np.ndarray, Callable[[np.ndarray], np.ndarray]]
 # Columns written with fixed decimals; everything else is a mixing ratio and
 # written in exponent form.
 _FIXED_COLUMNS = ("temperature_k", "altitude_km", "gravity_m_s2", "mean_molecular_weight_g_mol")
+
+
+def _fixed(name: str) -> bool:
+    return name in _FIXED_COLUMNS or name.startswith("temperature_k_")
 
 
 def load_afgl(model: str, directory: Path | None = None) -> dict:
@@ -134,8 +141,9 @@ def weighted_layers(
     dry_vmr,
     site_altitude_km: float,
     edges_km,
+    absorber_weighted: Sequence[str] = (),
 ) -> dict:
-    """Layers of a finely sampled atmosphere by LBLRTM's Curtis-Godson averaging.
+    """Layers of a finely sampled atmosphere by LBLRTM's air-density-weighted averaging.
 
     ``height_km`` is height above the site, increasing from ``edges_km[0]`` to at
     least ``edges_km[-1]``, sampled finely enough that the trapezoid rule is
@@ -151,6 +159,11 @@ def weighted_layers(
     water is its centre value, 9% below its mean for a 3 km layer at a 2 km
     scale height. Returns per-layer arrays top to bottom, as the builders do,
     including the air-weighted pressure as ``pressure_bar``.
+
+    Each species in ``absorber_weighted`` also gets its own pressure and
+    temperature, weighted by its own amount, as ``pressure_bar_<SPECIES>`` and
+    ``temperature_k_<SPECIES>`` (``AtmosphereProfile.species_pressure_bar``).
+    Its amount is unchanged; only the state its lines are evaluated at moves.
     """
 
     height = np.asarray(height_km, dtype=float)
@@ -172,15 +185,31 @@ def weighted_layers(
 
     nlayer = len(edges) - 1
     vmr = {"H2O": water}
+    # Each species' fine-grid number density up to the same constant, for the
+    # absorber-weighted states.
+    amount = {"H2O": density * water_vmr}
     for species, dry in _dry_profile(dry_vmr, site_altitude_km + height).items():
         dry = np.asarray(dry, dtype=float)
         if dry.shape == (nlayer,):
             # A per-layer value is constant within its layer, so only the water
             # dilution varies across it.
             vmr[species] = dry * (1.0 - water)
+            within = np.clip(np.searchsorted(edges, height, side="right") - 1, 0, nlayer - 1)
+            amount[species] = density * dry[within] * (1.0 - water_vmr)
         else:
-            vmr[species] = per_layer(density * np.broadcast_to(dry, height.shape)
-                                     * (1.0 - water_vmr)) / air
+            amount[species] = density * np.broadcast_to(dry, height.shape) * (1.0 - water_vmr)
+            vmr[species] = per_layer(amount[species]) / air
+
+    own_state = {}
+    for species in absorber_weighted:
+        species = species.upper()
+        if species not in amount:
+            raise ValueError(f"cannot weight by {species}: the profile has no {species}")
+        column = per_layer(amount[species])
+        if np.any(column <= 0.0):
+            raise ValueError(f"{species} is absent from a layer, so it has no state there")
+        own_state[f"pressure_bar_{species}"] = per_layer(amount[species] * pressure_hpa) / column / 1000.0
+        own_state[f"temperature_k_{species}"] = per_layer(amount[species] * temperature_k) / column
 
     edge_pressure_hpa = np.exp(np.interp(edges, height, np.log(pressure_hpa)))
     center = 0.5 * (edges[:-1] + edges[1:])
@@ -194,6 +223,7 @@ def weighted_layers(
         "mean_molecular_weight_g_mol": np.full(nlayer, _DRY_MOLAR_MASS_G_MOL),
         "gravity_m_s2": _gravity(site_altitude_km + center)[order],
         **{name: values[order] for name, values in vmr.items()},
+        **{name: values[order] for name, values in own_state.items()},
     }
 
 
@@ -209,16 +239,20 @@ def build_site_profile(
     dry_vmr,
     edges_km: tuple = DEFAULT_EDGES_KM,
     layering: str = "weighted",
+    absorber_weighted: Sequence[str] = (),
 ) -> dict:
     """Return per-layer arrays, ordered top to bottom as the model expects.
 
     ``dry_vmr`` takes what :func:`weighted_layers` takes. ``layering`` is one of
     :data:`LAYERINGS`; ``"centre"`` reproduces profiles built before weighted
-    layers existed.
+    layers existed. ``absorber_weighted`` is :func:`weighted_layers`'; it needs
+    ``"weighted"``.
     """
 
     if layering not in LAYERINGS:
         raise ValueError(f"layering must be one of {LAYERINGS}")
+    if absorber_weighted and layering != "weighted":
+        raise ValueError("absorber-weighted states need layering='weighted'")
     edges = np.asarray(edges_km, dtype=float)
     if edges.ndim != 1 or np.any(np.diff(edges) <= 0.0) or edges[0] != 0.0:
         raise ValueError("layer edges must start at the site and increase")
@@ -253,7 +287,7 @@ def build_site_profile(
         if np.any(fine_water >= 1.0):
             raise ValueError("water vapour mixing ratio reached unity")
         profile = weighted_layers(fine, np.exp(log_pressure), fine_temperature, fine_water,
-                                  dry_vmr, site_altitude_km, edges)
+                                  dry_vmr, site_altitude_km, edges, absorber_weighted)
         profile["_precipitable_water_mm"] = precipitable_water_mm
         return profile
 
@@ -308,7 +342,7 @@ def write_profile_csv(path: Path, profile: Mapping[str, np.ndarray],
     lines = [f"# {comment}" for comment in comments] + [",".join(columns)]
     for index in range(rows):
         lines.append(",".join(
-            f"{profile[name][index]:.6f}" if name in _FIXED_COLUMNS
+            f"{profile[name][index]:.6f}" if _fixed(name)
             else f"{profile[name][index]:.8e}" for name in columns))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

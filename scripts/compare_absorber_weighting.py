@@ -14,7 +14,9 @@ fit (H2O, CO2 and CH4 column scales and a linear continuum, R=45,000):
 - ``absorber``: every gas's pressure and temperature weighted by its own amount.
 
 Amounts are identical in all three; only the state at which each gas's
-cross-sections are evaluated changes. Writes
+cross-sections are evaluated changes. The states come from the package's own
+option (``build_era5_profile(absorber_weighted=...)`` and
+``AtmosphereProfile.species_pressure_bar``). Writes
 ``docs/absorber_weighting_comparison.json``.
 
     UV_CACHE_DIR=.uv-cache uv run python scripts/compare_absorber_weighting.py
@@ -39,55 +41,34 @@ from tellurix import (  # noqa: E402
     AERLineDatabase, AtmosphereProfile, DataPaths, ExoJAXOpacityBackend, constant_velocity_grid,
     trim_wavenumber_grid,
 )
-from tellurix import era5  # noqa: E402
 from tellurix.era5 import build_era5_profile, fetch_column  # noqa: E402
-from tellurix.site_profile import DEFAULT_EDGES_KM, EPOCH_DRY_VMR, weighted_layers  # noqa: E402
+from tellurix.model import _line_state  # noqa: E402
+from tellurix.site_profile import DEFAULT_EDGES_KM, EPOCH_DRY_VMR  # noqa: E402
 
 SPECIES = base.SPECIES
 
 
-def absorber_weighted_layers(height_km, pressure_hpa, temperature_k, water_vmr, dry_vmr,
-                             site_altitude_km, edges_km):
-    """``weighted_layers`` plus each species' absorber-weighted pressure and temperature."""
-
-    layers = weighted_layers(height_km, pressure_hpa, temperature_k, water_vmr, dry_vmr,
-                             site_altitude_km, edges_km)
-    height = np.asarray(height_km, dtype=float)
-    edges = np.asarray(edges_km, dtype=float)
-    pressure_hpa = np.asarray(pressure_hpa, dtype=float)
-    temperature_k = np.asarray(temperature_k, dtype=float)
-    density = pressure_hpa / temperature_k
-
-    def per_layer(values):
-        cumulative = np.concatenate(
-            [[0.0], np.cumsum(0.5 * (values[1:] + values[:-1]) * np.diff(height))])
-        return np.diff(np.interp(edges, height, cumulative))
-
-    base_dry = dict(dry_vmr) if not callable(dry_vmr) else dry_vmr(site_altitude_km + height)
-    amounts = {"H2O": density * water_vmr}
-    for species in SPECIES:
-        if species != "H2O":
-            amounts[species] = density * np.broadcast_to(np.asarray(base_dry[species], float),
-                                                         height.shape) * (1.0 - water_vmr)
-    center = 0.5 * (edges[:-1] + edges[1:])
-    order = np.argsort(center)[::-1]
-    for species, amount in amounts.items():
-        column = per_layer(amount)
-        layers[f"pressure_bar_{species}"] = (per_layer(amount * pressure_hpa) / column)[order] / 1000.0
-        layers[f"temperature_k_{species}"] = (per_layer(amount * temperature_k) / column)[order]
-    return layers
-
-
-def profile_for(layers: dict, species: str | None) -> AtmosphereProfile:
-    """The layers as a profile, with ``species``' absorber-weighted state if given."""
+def profile_for(layers: dict, own_state: tuple = ()) -> AtmosphereProfile:
+    """The layers as a profile, giving the species in ``own_state`` their own layer state."""
 
     edges = np.concatenate([layers["pressure_top_bar"][:1], layers["pressure_bottom_bar"]])
-    pressure = layers["pressure_bar"] if species is None else layers[f"pressure_bar_{species}"]
-    temperature = layers["temperature_k"] if species is None else layers[f"temperature_k_{species}"]
-    return AtmosphereProfile(edges, temperature, layers["altitude_km"],
+    return AtmosphereProfile(edges, layers["temperature_k"], layers["altitude_km"],
                              {name: layers[name] for name in SPECIES},
                              layers["mean_molecular_weight_g_mol"], layers["gravity_m_s2"],
-                             mean_pressure_bar=pressure)
+                             mean_pressure_bar=layers["pressure_bar"],
+                             species_pressure_bar={s: layers[f"pressure_bar_{s}"] for s in own_state},
+                             species_temperature_k={s: layers[f"temperature_k_{s}"] for s in own_state})
+
+
+def optical_depths(backend, profile: AtmosphereProfile) -> dict:
+    """Each species' zenith line optical depth, through the model's own line-state helper."""
+
+    temperature, pressure, own = _line_state(profile, backend.species)
+    partial = {s: own[s] * jnp.asarray(profile.vmr[s]) for s in backend.species}
+    xs = backend.cross_sections(temperature, pressure, partial)
+    return {s: np.asarray(jnp.sum(
+        xs[s] * jnp.asarray(profile.air_column_cm2 * profile.vmr[s])[:, None], axis=0))
+        for s in backend.species}
 
 
 def main() -> None:
@@ -101,18 +82,18 @@ def main() -> None:
     paths = DataPaths.bootstrapped(root)
     dry_vmr = EPOCH_DRY_VMR["2020"]
     reference_edges = tuple(np.linspace(0.0, DEFAULT_EDGES_KM[-1], base.REFERENCE_LAYERS + 1))
-    era5.weighted_layers = absorber_weighted_layers
     results = {}
     for name, case in base.CASES.items():
         when = datetime.fromisoformat(case["era5_time"]).replace(tzinfo=timezone.utc)
         column = fetch_column(case["latitude"], case["longitude"], when)
 
-        def build(edges):
+        def build(edges, absorber_weighted=()):
             return build_era5_profile(column, case["station_pressure_hpa"], case["site_altitude_km"],
-                                      dry_vmr, edges, layering="weighted")
+                                      dry_vmr, edges, layering="weighted",
+                                      absorber_weighted=absorber_weighted)
 
-        layers = build(DEFAULT_EDGES_KM)
-        reference_profile = profile_for(build(reference_edges), None)
+        layers = build(DEFAULT_EDGES_KM, SPECIES)
+        reference_profile = profile_for(build(reference_edges))
         result = {"layers": {
             "altitude_km": layers["altitude_km"].tolist(),
             "air_pressure_bar": layers["pressure_bar"].tolist(),
@@ -143,16 +124,15 @@ def main() -> None:
                 databases, grid, methods="direct_sparse", temperature_range_k=(150.0, 320.0),
                 maximum_pressure_bar=1.0, vectorize_layers=True, pressure_shift=True,
                 layer_chunk_size=25)
-            air = base.optical_depths(backend, profile_for(layers, None))
-            own = {s: base.optical_depths(backend, profile_for(layers, s))[s]
-                   for s in backend.species}
+            # The package's own option (AtmosphereProfile.species_*), so this
+            # also checks it through the real line kernel.
             variants = {
-                "weighted": air,
-                "h2o_absorber": {**air, **({"H2O": own["H2O"]} if "H2O" in own else {})},
-                "absorber": own,
+                "weighted": optical_depths(backend, profile_for(layers)),
+                "h2o_absorber": optical_depths(backend, profile_for(layers, ("H2O",))),
+                "absorber": optical_depths(backend, profile_for(layers, SPECIES)),
             }
             reference = base.convolve(np.exp(-base.AIRMASS * sum(
-                base.optical_depths(backend, reference_profile).values())))
+                optical_depths(backend, reference_profile).values())))
             inner = (grid >= v1) & (grid <= v2)
             keep = inner & (reference > 0.05)
             x = (grid - 0.5 * (v1 + v2)) / (0.5 * (v2 - v1))

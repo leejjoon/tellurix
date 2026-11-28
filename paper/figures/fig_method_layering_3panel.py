@@ -10,7 +10,7 @@ as the same levels: ERA5's own heights above the telescope, with the pressure
 tellurix's hydrostatic integration puts there, ERA5's temperature, and its
 water. LBLRTM is then run (LBLATM only matters; an O2-only TAPE3 outside the
 window keeps the line calculation empty) with IBMAX=0, so AUTLAY chooses its own
-boundaries and ALAYER/FPACK form the Curtis-Godson layers, which are read back
+boundaries and ALAYER/FPACK form the air-density-weighted layers, which are read back
 from TAPE6. tellurix builds its 12 default layers both ways
 ``site_profile.LAYERINGS`` offers.
 

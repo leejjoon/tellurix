@@ -514,7 +514,7 @@ def line_optical_depth_bound(
     column = np.asarray(profile.air_column_cm2)
     total = np.zeros(np.asarray(database.nu_lines).size)
     for index, (temperature, pressure) in enumerate(
-        zip(np.asarray(profile.temperature_k), np.asarray(profile.pressure_layer_bar))
+        zip(np.asarray(profile.line_temperature_k(species)), np.asarray(profile.line_pressure_bar(species)))
     ):
         sigma = np.asarray(doppler_sigma(database.nu_lines, temperature, database.molmass))
         gamma = np.asarray(

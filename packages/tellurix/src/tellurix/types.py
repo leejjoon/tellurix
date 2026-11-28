@@ -48,12 +48,25 @@ class AtmosphereProfile:
     profile have ``n_layer`` entries. VMR means volume mixing ratio.
 
     ``mean_pressure_bar`` is the air-density-weighted pressure of each layer,
-    as LBLRTM's Curtis-Godson averaging defines it and as
+    as LBLRTM's layer averaging (ALAYER and FPACK) defines it and as
     ``site_profile.weighted_layers`` computes it. When it is given, lines and
     continua both use it. When it is not, each keeps the pressure it always
     used -- the geometric mean of the edges for lines, the arithmetic mean for
     the continua -- so a profile written before the field existed reproduces
     every earlier result exactly.
+
+    ``species_pressure_bar`` and ``species_temperature_k`` optionally give a
+    species its own layer state for its line opacity, weighted by that
+    species' amount rather than by air (``weighted_layers(absorber_weighted=
+    ...)``). Water falls off with height faster than air, so its air-weighted
+    state sits above most of its molecules; against a 150-layer reference its
+    own state cuts the 12-layer error in a water window 2-6x
+    (``scripts/compare_absorber_weighting.py``). Both mappings name the same
+    species. Continua stay on the shared
+    state. LBLRTM gives every gas one state, so a profile carrying
+    these cannot be handed to it. A species named here but absent from ``vmr``
+    is ignored, which keeps ``dataclasses.replace(profile, vmr=...)`` subsets
+    valid.
     """
 
     pressure_edges_bar: ArrayLike
@@ -63,6 +76,8 @@ class AtmosphereProfile:
     mean_molecular_weight_g_mol: ArrayLike = 28.9647
     gravity_m_s2: ArrayLike = 9.80665
     mean_pressure_bar: ArrayLike | None = None
+    species_pressure_bar: Mapping[str, ArrayLike] | None = None
+    species_temperature_k: Mapping[str, ArrayLike] | None = None
 
     def __post_init__(self) -> None:
         edges = np.asarray(self.pressure_edges_bar, dtype=float)
@@ -102,6 +117,25 @@ class AtmosphereProfile:
                 raise ValueError("mean pressure must lie strictly between its layer's edges")
             object.__setattr__(self, "mean_pressure_bar", mean_pressure)
 
+        own_pressure = {k.upper(): v for k, v in (self.species_pressure_bar or {}).items()}
+        own_temperature = {k.upper(): v for k, v in (self.species_temperature_k or {}).items()}
+        if set(own_pressure) != set(own_temperature):
+            raise ValueError("species pressure and temperature must name the same species")
+        if own_pressure and self.mean_pressure_bar is None:
+            raise ValueError("a species' own layer state needs the shared mean_pressure_bar")
+        for species in own_pressure:
+            p = np.asarray(own_pressure[species], dtype=float)
+            t = np.asarray(own_temperature[species], dtype=float)
+            if p.shape != (nlayer,) or t.shape != (nlayer,):
+                raise ValueError(f"{species}'s own layer state needs one value per layer")
+            if np.any(~np.isfinite(p)) or np.any(p <= edges[:-1]) or np.any(p >= edges[1:]):
+                raise ValueError(f"{species}'s own pressure must lie strictly between its layer's edges")
+            if np.any(~np.isfinite(t)) or np.any(t <= 0.0):
+                raise ValueError(f"{species}'s own temperature must be finite and positive")
+            own_pressure[species], own_temperature[species] = p, t
+        object.__setattr__(self, "species_pressure_bar", own_pressure or None)
+        object.__setattr__(self, "species_temperature_k", own_temperature or None)
+
         object.__setattr__(self, "pressure_edges_bar", edges)
         object.__setattr__(self, "temperature_k", temperature)
         object.__setattr__(self, "altitude_km", altitude)
@@ -122,6 +156,24 @@ class AtmosphereProfile:
             return self.mean_pressure_bar
         edges = np.asarray(self.pressure_edges_bar)
         return np.sqrt(edges[:-1] * edges[1:])
+
+    @property
+    def has_species_state(self) -> bool:
+        """Whether any species in ``vmr`` has its own line-opacity layer state."""
+
+        return any(s in self.vmr for s in (self.species_pressure_bar or {}))
+
+    def line_pressure_bar(self, species: str) -> np.ndarray:
+        """The pressure ``species``' line opacity is evaluated at."""
+
+        own = (self.species_pressure_bar or {}).get(species.upper())
+        return self.pressure_layer_bar if own is None else own
+
+    def line_temperature_k(self, species: str) -> np.ndarray:
+        """The temperature ``species``' line opacity is evaluated at."""
+
+        own = (self.species_temperature_k or {}).get(species.upper())
+        return self.temperature_k if own is None else own
 
     @property
     def continuum_pressure_bar(self) -> np.ndarray:
