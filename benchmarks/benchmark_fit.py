@@ -115,7 +115,24 @@ def main() -> None:
             bounds[f"continuum_{index}"] = (-0.5, 0.5)
         return bounds
 
-    def staged(fit_model, share: bool) -> tuple[float, TelluricParameters, int]:
+    # The model evaluation each stage makes once its optimizer has finished is
+    # timed apart and left out of the fitting time: it is a one-off compile that
+    # says nothing about how the objective is built, and before 79e33a7 it ran
+    # eagerly and reused operations earlier runs in this process had compiled.
+    post_fit = {"seconds": 0.0}
+    products = OrderObjective.products
+
+    def timed_products(self, vector):
+        started = time.perf_counter()
+        try:
+            return products(self, vector)
+        finally:
+            post_fit["seconds"] += time.perf_counter() - started
+
+    OrderObjective.products = timed_products
+
+    def staged(fit_model, share: bool) -> tuple[float, float, TelluricParameters, int]:
+        post_fit["seconds"] = 0.0
         started = time.perf_counter()
         shared = OrderObjective(fit_model, order, degree + 1) if share else None
         current, iterations = start, 0
@@ -125,7 +142,8 @@ def main() -> None:
             result = fit_order(fit_model, order, current, bounds_for(stage, current), objective=shared,
                                covariance=False)
             current, iterations = result.parameters, iterations + result.iterations
-        return time.perf_counter() - started, current, iterations
+        total = time.perf_counter() - started
+        return total - post_fit["seconds"], post_fit["seconds"], current, iterations
 
     def evaluation_cost(fit_model) -> dict:
         objective = OrderObjective(fit_model, order, degree + 1)
@@ -169,11 +187,12 @@ def main() -> None:
     for label, fit_model, share in (("compile_per_stage", model, False),
                                     ("shared_compilation", model, True),
                                     ("precomputed_and_shared", precomputed, True)):
-        seconds, parameters, iterations = staged(fit_model, share)
+        seconds, post_fit_s, parameters, iterations = staged(fit_model, share)
         # Every run is scored through the exact model, never its own.
         flux = np.asarray(model.predict(order, parameters))
         runs[label] = {
-            "seconds": seconds, "iterations": iterations,
+            "seconds": seconds, "post_fit_evaluation_s": post_fit_s,
+            "seconds_including_post_fit": seconds + post_fit_s, "iterations": iterations,
             "residual_rms": float(np.sqrt(np.mean((observed - flux) ** 2))),
             "parameters": {
                 **{name: float(parameters.log_column_scales[name]) for name in species},
@@ -203,7 +222,8 @@ def main() -> None:
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "staged_fit"}, indent=2))
     for label, run in runs.items():
-        print(f"{label:24s} {run['seconds']:7.2f} s  {run['iterations']:4d} it  "
+        print(f"{label:24s} {run['seconds']:7.2f} s (+{run['post_fit_evaluation_s']:.2f} s post-fit)  "
+              f"{run['iterations']:4d} it  "
               f"speedup {run['speedup_over_reference']:5.2f}x")
     print(f"end to end, including the {precompute_s:.2f} s precompute: "
           f"{report['end_to_end_speedup']:.1f}x")
