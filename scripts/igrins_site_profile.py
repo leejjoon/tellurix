@@ -41,6 +41,11 @@ def main() -> None:
     parser.add_argument("--scale-height-km", type=float, default=1.4,
                         help="effective water scale height used for the estimate; the layer "
                              "profile's own 2.0 km is a different quantity")
+    parser.add_argument("--afgl-model", default=None,
+                        help="passed to make_site_profile.py: the AFGL model for --afgl-species")
+    parser.add_argument("--afgl-species", default=None,
+                        help="passed to make_site_profile.py, e.g. CH4,N2O: the gases that take "
+                             "the AFGL model's vertical shape instead of a constant mixing ratio")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -93,6 +98,10 @@ def main() -> None:
         "--precipitable-water-mm", f"{seed:.2f}",
         "--epoch", args.epoch, "--output", str(args.output),
     ]
+    if args.afgl_model is not None:
+        command += ["--afgl-model", args.afgl_model]
+    if args.afgl_species is not None:
+        command += ["--afgl-species", args.afgl_species]
     print("\n" + " ".join(command))
     if args.dry_run:
         return

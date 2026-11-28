@@ -14,6 +14,7 @@ cannot represent.
 
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 from typing import Callable, Mapping, Sequence, Union
 
@@ -133,6 +134,49 @@ def afgl_dry_vmr(model: str, altitude_km: np.ndarray, epoch: str,
             dry = dry * (surface[name] / (ppmv[0] * 1.0e-6))
         out[name] = dry
     return out
+
+
+def epoch_dry_vmr(epoch: str, afgl_model: str | None = None,
+                  afgl_species: Sequence[str] | None = None, directory: Path | None = None):
+    """The ``dry_vmr`` argument a profile builder takes, for one epoch.
+
+    - no ``afgl_model``: the well-mixed set (``EPOCH_DRY_VMR``) at constant
+      mixing ratios, as every IGRINS profile has been built;
+    - ``afgl_model`` alone: every AFGL molecule with its vertical structure
+      (``afgl_dry_vmr``), as the Kitt Peak FTS profiles are built;
+    - ``afgl_model`` and ``afgl_species``: the well-mixed set, with only the
+      named species taking that model's vertical shape, scaled to the epoch's
+      surface value. A fitted column scale absorbs an error in a gas's total but
+      not in where it sits: constant against AFGL CH4 and N2O leaves 0.64-0.66%
+      at the 99th percentile in the 2.32 um CH4 window after fitting
+      (``docs/trace_gas_profile_comparison.json``).
+    """
+
+    if afgl_model is None:
+        if afgl_species:
+            raise ValueError("afgl_species needs an afgl_model to take the shapes from")
+        return EPOCH_DRY_VMR[epoch]
+    if afgl_model not in AFGL_MODELS:
+        raise ValueError(f"unknown AFGL model {afgl_model!r}; expected one of {AFGL_MODELS}")
+    if afgl_species is None:
+        return functools.partial(afgl_dry_vmr, afgl_model, epoch=epoch, directory=directory)
+    names = tuple(dict.fromkeys(s.upper() for s in afgl_species))
+    known = set(load_afgl(afgl_model, directory)) - {"altitude_km", "H2O"}
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        raise ValueError(f"no AFGL profile for {unknown}; water never comes from a climatology")
+    constant = EPOCH_DRY_VMR[epoch]
+    if not names:
+        return constant
+
+    def dry(altitude_km):
+        altitude_km = np.asarray(altitude_km, dtype=float)
+        shaped = afgl_dry_vmr(afgl_model, altitude_km, epoch, directory)
+        out = {name: np.full_like(altitude_km, value) for name, value in constant.items()}
+        out.update({name: shaped[name] for name in names})
+        return out
+
+    return dry
 
 
 def _gravity(altitude_km: np.ndarray) -> np.ndarray:

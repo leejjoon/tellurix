@@ -1,0 +1,137 @@
+{
+ "description": "Paired IGRINS K fits, DCT 2018-12-20, 10 A0V frames, ERA5 profile (weighted layers), CH4 and N2O constant vs AFGL midlatitude-winter vs AFGL US Standard shape; median residual_z_rms over frames and frames improved",
+ "orders": {
+  "K73": {
+   "n": 10,
+   "z_constant": 1.1241367341635544,
+   "z_afgl": 1.122851248500185,
+   "z_usstd": 1.123142680964769,
+   "midlat_better_than_const": 10,
+   "usstd_better_than_const": 10,
+   "usstd_better_than_midlat": 0,
+   "ch4_scale": {
+    "constant": 0.9607598160616301,
+    "afgl": 1.0495527701868332,
+    "usstd": 0.9959865372874726
+   }
+  },
+  "K74": {
+   "n": 10,
+   "z_constant": 1.628191529748087,
+   "z_afgl": 1.6040399175395588,
+   "z_usstd": 1.6160752641768772,
+   "midlat_better_than_const": 10,
+   "usstd_better_than_const": 10,
+   "usstd_better_than_midlat": 0,
+   "ch4_scale": {
+    "constant": 0.9567782556505553,
+    "afgl": 1.0332711608213612,
+    "usstd": 0.9853651657785081
+   }
+  },
+  "K75": {
+   "n": 10,
+   "z_constant": 2.0999557982835633,
+   "z_afgl": 2.1001322425405213,
+   "z_usstd": 2.1062004956132556,
+   "midlat_better_than_const": 7,
+   "usstd_better_than_const": 6,
+   "usstd_better_than_midlat": 2,
+   "ch4_scale": {
+    "constant": 0.9839507033802195,
+    "afgl": 1.0594215910108662,
+    "usstd": 1.0097575417003122
+   }
+  },
+  "K76": {
+   "n": 10,
+   "z_constant": 1.797921355719811,
+   "z_afgl": 1.7779642717631048,
+   "z_usstd": 1.7922749247526752,
+   "midlat_better_than_const": 10,
+   "usstd_better_than_const": 9,
+   "usstd_better_than_midlat": 0,
+   "ch4_scale": {
+    "constant": 0.9680084979819493,
+    "afgl": 1.0506196101026153,
+    "usstd": 0.999145152810992
+   }
+  },
+  "K77": {
+   "n": 10,
+   "z_constant": 1.855158563217019,
+   "z_afgl": 1.8563631412211599,
+   "z_usstd": 1.8481807849015084,
+   "midlat_better_than_const": 5,
+   "usstd_better_than_const": 7,
+   "usstd_better_than_midlat": 5,
+   "ch4_scale": {
+    "constant": 0.9606118771933432,
+    "afgl": 1.0456629474372638,
+    "usstd": 0.9932243671115313
+   }
+  },
+  "K78": {
+   "n": 10,
+   "z_constant": 1.8572120582760654,
+   "z_afgl": 1.866466964891965,
+   "z_usstd": 1.8606617063304145,
+   "midlat_better_than_const": 1,
+   "usstd_better_than_const": 1,
+   "usstd_better_than_midlat": 10,
+   "ch4_scale": {
+    "constant": 1.0152780770255259,
+    "afgl": 1.0965595437122753,
+    "usstd": 1.0452481261876927
+   }
+  },
+  "K79": {
+   "n": 10,
+   "z_constant": 1.4594650163482594,
+   "z_afgl": 1.4514285978837924,
+   "z_usstd": 1.4520403149978445,
+   "midlat_better_than_const": 10,
+   "usstd_better_than_const": 10,
+   "usstd_better_than_midlat": 5,
+   "ch4_scale": {
+    "constant": 0.9905203325815178,
+    "afgl": 1.0663357043112163,
+    "usstd": 1.018011129735626
+   }
+  },
+  "K88": {
+   "n": 10,
+   "z_constant": 1.5320161340195941,
+   "z_afgl": 1.5321899565625723,
+   "z_usstd": 1.5320493984501198,
+   "midlat_better_than_const": 6,
+   "usstd_better_than_const": 9,
+   "usstd_better_than_midlat": 5,
+   "ch4_scale": {
+    "constant": 1.0,
+    "afgl": 1.0,
+    "usstd": 1.0
+   }
+  }
+ },
+ "generated_by": "docs/igrins_ch4_shape_test_run.sh (fits into data/corrected/igrins/ch4_shape_test/, ignored by git)",
+ "measured": "2026-11-28",
+ "profiles": {
+  "constant": "era5_site_profile.py --epoch 2020",
+  "afgl": "... --afgl-model midlatitude_winter --afgl-species CH4,N2O",
+  "usstd": "... --afgl-model us_standard_1976 --afgl-species CH4,N2O"
+ },
+ "frames": [
+  "20181220_0033",
+  "20181220_0035",
+  "20181220_0039",
+  "20181220_0045",
+  "20181220_0063",
+  "20181220_0084",
+  "20181220_0090",
+  "20181220_0094",
+  "20181220_0100",
+  "20181220_0108"
+ ],
+ "note": "K73-K79 cover the 2.3 um CH4 band; K88 is a control without CH4. The 'afgl' arm is midlatitude winter; AFGL midlatitude summer and winter CH4 shapes are nearly identical, as are US Standard and tropical."
+}

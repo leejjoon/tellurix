@@ -78,7 +78,8 @@ from .model import (
 )
 from .coadd import CoaddNode, CoaddedTelluricModel, fourier_shift
 from .site_profile import (
-    LAYERINGS, afgl_dry_vmr, build_site_profile, load_afgl, weighted_layers, write_profile_csv,
+    LAYERINGS, afgl_dry_vmr, build_site_profile, epoch_dry_vmr, load_afgl, weighted_layers,
+    write_profile_csv,
 )
 from .stellar import (
     StellarSpectrum,
@@ -147,6 +148,7 @@ __all__ = [
     "ContinuumSum",
     "DataPaths",
     "afgl_dry_vmr",
+    "epoch_dry_vmr",
     "build_site_profile",
     "weighted_layers",
     "LAYERINGS",
