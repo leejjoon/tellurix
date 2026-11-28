@@ -1,9 +1,11 @@
 #!/usr/bin/env python
 """Paper figure: one IGRINS A0V standard fitted on the dry night (DCT 2018-12-20).
 
-Reads the sequence-airmass standards run (``data/corrected/igrins/seq_dct2018_{h,k}``)
--- its per-frame summaries and cached order arrays -- and refits nothing. The
-frame and the two orders are chosen by rule, not by eye:
+Reads the standards run ``data/corrected/igrins/era5_midlat/seq_{h,k}`` (ERA5
+profile with AFGL midlatitude CH4 and N2O shapes, sequence air masses; see
+``run.sh`` there) -- its per-frame summaries and cached order arrays -- and
+refits nothing. Until 2026-11-28 it read ``seq_dct2018_{h,k}``, which used the
+parametric site profile ``data/profiles/dct_2018.csv``. The frame and the two orders are chosen by rule, not by eye:
 
 * the order: among the orders with strong telluric absorption on this night
   (median over frames of the fraction of fitted pixels with transmission
@@ -36,8 +38,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "paper/figures/output"
-RUNS = {"H": ROOT / "data/corrected/igrins/seq_dct2018_h",
-        "K": ROOT / "data/corrected/igrins/seq_dct2018_k"}
+RUNS = {"H": ROOT / "data/corrected/igrins/era5_midlat/seq_h",
+        "K": ROOT / "data/corrected/igrins/era5_midlat/seq_k"}
 PATHOLOGICAL = {("SDCH_20181220_0108", "H107"), ("SDCH_20181220_0084", "H104")}
 STRONG_FRACTION = 0.25
 ZOOM_PIXELS = 200

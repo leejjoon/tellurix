@@ -1,0 +1,88 @@
+{
+ "description": "For each ``--run BAND=DIR`` (a ``fit_igrins_standard.py`` output directory with its per-order ``.npz`` arrays), over every order-frame:",
+ "generated_by": "scripts/summarize_igrins_demo.py",
+ "clear_transmission": 0.99,
+ "excluded": [
+  "SDCH_20181220_0108:H107",
+  "SDCH_20181220_0084:H104"
+ ],
+ "runs": {
+  "H": "data/corrected/igrins/era5_midlat/seq_h",
+  "K": "data/corrected/igrins/era5_midlat/seq_k"
+ },
+ "bands": {
+  "H": {
+   "order_frames": 268,
+   "median_z_rms": 1.493727737471755,
+   "median_rms_over_noise": 1.297100495948595,
+   "line_free_z": 1.303029188757261,
+   "line_z": 1.9811538319024855,
+   "line_free_pixels": 189586,
+   "line_pixels": 174992
+  },
+  "K": {
+   "order_frames": 246,
+   "median_z_rms": 1.5397844587316032,
+   "median_rms_over_noise": 1.3103334294212927,
+   "line_free_z": 1.401129285214681,
+   "line_z": 1.817718664297486,
+   "line_free_pixels": 72775,
+   "line_pixels": 304928
+  }
+ },
+ "coupling_runs": {
+  "base": "data/corrected/igrins/era5_midlat/base_k",
+  "cpl": "data/corrected/igrins/era5_midlat/cpl_k"
+ },
+ "coupling": {
+  "K86": {
+   "frames": 10,
+   "median_base": 1.5539637928168188,
+   "median_coupled": 1.606163800399531,
+   "change": 0.03359152113067654,
+   "frames_improved": 0
+  },
+  "K87": {
+   "frames": 10,
+   "median_base": 1.7166732424788207,
+   "median_coupled": 1.6837029949389537,
+   "change": -0.019205895871167056,
+   "frames_improved": 10
+  },
+  "K88": {
+   "frames": 10,
+   "median_base": 1.5318128734685739,
+   "median_coupled": 1.5290651160653717,
+   "change": -0.0017937944319401655,
+   "frames_improved": 4
+  },
+  "K89": {
+   "frames": 10,
+   "median_base": 1.9589383011302985,
+   "median_coupled": 1.6690999435091558,
+   "change": -0.14795685880147802,
+   "frames_improved": 10
+  },
+  "K90": {
+   "frames": 10,
+   "median_base": 1.3518015006965816,
+   "median_coupled": 1.3454291438391204,
+   "change": -0.004713973800278715,
+   "frames_improved": 10
+  },
+  "K91": {
+   "frames": 10,
+   "median_base": 2.2901588917299005,
+   "median_coupled": 2.275359836913462,
+   "change": -0.006462020984605021,
+   "frames_improved": 9
+  },
+  "K92": {
+   "frames": 10,
+   "median_base": 2.908319378300494,
+   "median_coupled": 2.933854007081851,
+   "change": 0.008779857182080963,
+   "frames_improved": 0
+  }
+ }
+}

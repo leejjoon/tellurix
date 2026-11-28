@@ -1,6 +1,6 @@
 {
  "frame": "0084",
- "frame_median_z": 1.5642074665139036,
+ "frame_median_z": 1.4653415200591162,
  "frame_rank": 5,
  "frames": 10,
  "orders": {
@@ -9,14 +9,14 @@
    "stem": "SDCH_20181220_0084",
    "object": "HD  53205 V 6.6",
    "airmass": 1.448596231120367,
-   "residual_z_rms": 1.674837765478782,
-   "z_rms_recomputed": 1.674837765478782,
-   "residual_rms_over_noise": 1.4601606516893433,
-   "percentile_in_band": 58.95522388059702,
+   "residual_z_rms": 1.4498373540680016,
+   "z_rms_recomputed": 1.4498373540680014,
+   "residual_rms_over_noise": 1.2975361167670076,
+   "percentile_in_band": 45.52238805970149,
    "band_order_frames": 268,
-   "band_median_z": 1.5526553617623218,
-   "order_median_z": 1.70494165526873,
-   "strong_fraction_T_lt_0.8": 0.40689415005108437,
+   "band_median_z": 1.493727737471755,
+   "order_median_z": 1.5294427646609785,
+   "strong_fraction_T_lt_0.8": 0.4064883058952402,
    "candidates": [
     "H122",
     "H123",
@@ -30,19 +30,19 @@
    ],
    "log_column_scales": {
     "CH4": 0.0,
-    "CO2": -0.062062122176011,
-    "H2O": -0.5971799284915466,
+    "CO2": 0.015717942650741664,
+    "H2O": 0.01687468364485113,
     "N2O": 0.0
    },
-   "fitted_pixels": 1135,
-   "min_effective_transmission": 0.1504164530222488,
+   "fitted_pixels": 1133,
+   "min_effective_transmission": 0.14988974213286915,
    "zoom_um": [
-    1.4788109454374803,
-    1.480659800417761
+    1.4758861400651226,
+    1.4777926772834535
    ],
    "zoom_columns": [
-    1696.0,
-    1497.0
+    1389.0,
+    1190.0
    ]
   },
   "K": {
@@ -50,14 +50,14 @@
    "stem": "SDCK_20181220_0084",
    "object": "HD  53205 V 6.6",
    "airmass": 1.448596231120367,
-   "residual_z_rms": 1.5757877826074325,
-   "z_rms_recomputed": 1.5757877826074325,
-   "residual_rms_over_noise": 1.3447516387503864,
-   "percentile_in_band": 51.6260162601626,
+   "residual_z_rms": 1.5443869352069841,
+   "z_rms_recomputed": 1.5443869352069841,
+   "residual_rms_over_noise": 1.3186656535660894,
+   "percentile_in_band": 51.21951219512195,
    "band_order_frames": 246,
-   "band_median_z": 1.5624852396375848,
-   "order_median_z": 1.5687567518571846,
-   "strong_fraction_T_lt_0.8": 0.29352956989247314,
+   "band_median_z": 1.5397844587316032,
+   "order_median_z": 1.5318243635834294,
+   "strong_fraction_T_lt_0.8": 0.2925241935483871,
    "candidates": [
     "K71",
     "K86",
@@ -76,12 +76,12 @@
    ],
    "log_column_scales": {
     "CH4": 0.0,
-    "CO2": -0.015471276972590431,
-    "H2O": -0.5706938976891288,
+    "CO2": -0.03183355465498469,
+    "H2O": -0.014901637221669177,
     "N2O": 0.0
    },
    "fitted_pixels": 1434,
-   "min_effective_transmission": 0.12445088064456049,
+   "min_effective_transmission": 0.12639546350541855,
    "zoom_um": [
     2.0192844250601762,
     2.0221444767337142

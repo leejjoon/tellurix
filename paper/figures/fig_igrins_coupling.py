@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 """Paper figure: the 2.0 um CO2 band order K89 with and without CO2 line coupling.
 
-Reads the paired DCT 2018-12-20 runs in ``data/corrected/igrins/coupling_test/``
-(``base_k`` and ``cpl_k``: the same ten A0V standards, ERA5 profile, A0V
-source and settings, ``--line-coupling`` the only difference; see ``run.sh``
-there and ``docs/igrins_a0v.md``, "Line coupling on a real night"). Nothing is
-refitted.
+Reads the paired DCT 2018-12-20 runs in ``data/corrected/igrins/era5_midlat/``
+(``base_k`` and ``cpl_k``: the same ten A0V standards, ERA5 profile with AFGL
+midlatitude CH4 and N2O shapes, A0V source and settings, ``--line-coupling``
+the only difference; see ``run.sh`` there). Nothing is refitted. Until
+2026-11-28 it read ``coupling_test/``, the same comparison on the constant-ratio
+ERA5 profile with first-exposure air masses.
 
 The frame shown is the one whose improvement in ``residual_z_rms`` (rms of
 (observed - model) / pipeline sigma over the reliable pixels) is the median of
@@ -15,8 +16,7 @@ wavelengths (docs: spread 0.0000 cm-1) -- which shows the part of the residual
 that repeats from frame to frame, i.e. the model's. The zoom is the
 ``ZOOM_PIXELS`` where that mean residual changes most between the two runs.
 
-Note: these runs predate the sequence-airmass fix and use first-exposure
-airmasses; both runs share that, so the comparison is paired.
+Both runs use sequence air masses (``igrins_pointing.py --sequence``).
 
     UV_CACHE_DIR=.uv-cache uv run python paper/figures/fig_igrins_coupling.py
 
@@ -35,8 +35,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "paper/figures/output"
-RUNS = {"base": ROOT / "data/corrected/igrins/coupling_test/base_k",
-        "cpl": ROOT / "data/corrected/igrins/coupling_test/cpl_k"}
+RUNS = {"base": ROOT / "data/corrected/igrins/era5_midlat/base_k",
+        "cpl": ROOT / "data/corrected/igrins/era5_midlat/cpl_k"}
 ORDER = "K89"
 ZOOM_PIXELS = 220
 BIN_PIXELS = 32
