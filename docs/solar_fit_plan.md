@@ -2392,6 +2392,60 @@ the floor means *no extra width wanted*, the bound sigma >= 0 is physical, and t
 §4r (niratl, the 1983 pair, Wallace 2011) does not hold for the 1990 pair. Test outputs:
 `data/corrected/solar/width_test_1990/`.
 
+### Done 2026-11-29: files 4 and 5 with ERA5 ozone
+
+**Why.** The synthetic comparison (`docs/trace_gas_profile_comparison.json`) found AFGL
+against ERA5 O3 leaving 3.6% in the 2095-2125 cm-1 O3 band after every column is fitted,
+and the promoted fits already leaned away from AFGL: the O3 log scale had a median of
+-0.17 (file 5) and -0.21 (file 4), down to -0.50 in the 4.7 um band. The profile's
+centre-sampled AFGL O3 holds 363 DU; ERA5's total column at 1990-12-18 18Z is 278 DU.
+
+**The profile.** `kitt_peak_19901218_era5_afgl.csv` is reproduced byte for byte in every
+column by the current CLI with the five well-mixed gases constant and the other 41 AFGL
+molecules shaped (centre layers, as it was built); the new profile is the same with
+`--era5-ozone` (`tellurix.era5.fetch_ozone`, `with_era5_ozone`):
+
+    uv run python scripts/era5_site_profile.py --site "Kitt Peak" --time 1990-12-18T18:00 \
+        --epoch 1990 --afgl-model midlatitude_winter --layering centre --anchor era5 \
+        --afgl-species C2H2,C2H4,C2H6,C4H2,CF4,CH3BR,CH3CL,CH3CN,CH3OH,CLO,CLONO2,COF2,CS,H2,H2CO,H2O2,H2S,HBR,HC3N,HCL,HCN,HCOOH,HF,HI,HNO3,HO2,HOBR,HOCL,N2,NH3,NO,NO+,NO2,O,O3,OCS,OH,PH3,SF6,SO2,SO3 \
+        --era5-ozone --output data/profiles/kitt_peak_19901218_era5_o3.csv
+
+(The 1983 pair, niratl and Arcturus profiles take every non-water gas from AFGL; only
+the 1990 profile holds CH4, N2O and CO constant.)
+
+**The pilot** (`docs/kitt_peak_o3_1990_pilot_run.sh`, `docs/kitt_peak_o3_1990_pilot.json`).
+The 2026-11-09 recipe verbatim over the O3 window ranges (1876-2236, 2686-3226, 3436-3496,
+3946-4066, 4636-4696, 4876-4936 cm-1), species lists from the production scans
+(`--scan-profile` the old profile), three arms differing only in O3: the production profile
+(reproduces the promoted fit to 1e-9), ERA5 O3, and ERA5 O3 with the top extended to ~46 km
+above the site. At reliable pixels where O3 absorbs at least 2%, pooled residual:
+
+| | AFGL O3 | ERA5 O3 | ERA5 O3, higher top |
+|---|---|---|---|
+| file 5 (27 O3 windows) | 2.13 sigma | 1.89 | 1.89 |
+| file 4 (37 O3 windows) | 2.10 | 1.90 | 1.91 |
+| median O3 log scale, file 5 / 4 | -0.17 / -0.21 | +0.07 / +0.01 | -0.06 / -0.13 |
+
+Window rms/noise, file 5: 2086 0.62 -> 0.40, 2116 1.09 -> 0.77, 2056 1.72 -> 1.62, 3046
+2.80 -> 2.31 (file 4 alike); windows with little O3 move by under 0.01. The higher top is
+no better and adds air to every gas, so the top stays at 30 km above the site.
+
+**Promoted.** The O3 windows of the ERA5 arm (27 and 37) spliced into the 2026-11-09 runs,
+whose other windows carry no O3 and so are unchanged by the profile; the records were
+assembled by the driver (`--resume`, nothing refitted) under the new profile. Summaries
+carry `spliced`; the run is in `data/corrected/solar/refit_o3_1990/`, the old one in
+`data/corrected/superseded_pre_o3/`. Products rebuilt: `ftsspec_901218_{4,5}_corrected.h5`
+(3.4e-16, 3.6e-16), `photatl_corrected.h5` (0.223 sigma, as before), and the transmission
+files. Flatness (`docs/kitt_peak_o3_1990_score.json`): medians unchanged (file 5 0.707% /
+1.309%, file 4 1.054% / 1.727% telluric / deep on these page sets) -- the 4.7 um O3 band
+has no scored page; of the scored O3 windows 3016 goes 1.14 -> 1.00% (file 5) and 2746,
+2776 improve in both files.
+
+**Arcturus** was not refitted: the atlas gives no observing dates (two epochs, at least
+five instrument configurations), it is fitted at the zenith so the O3 scale also carries the air mass, and its
+O3 pages sit at 1.4-9 sigma under the stellar floor, against the 0.2-0.3 sigma the 1990 files
+gained.
+
 ### Also open
 
 - **The O2 excess: closed 2026-10-05, cause inside the 1983 pair not identified** (§4n):

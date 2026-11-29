@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from .site_profile import _gravity, weighted_layers
+from .site_profile import _dry_profile, _gravity, weighted_layers
 
 ARCO_ERA5 = ("https://storage.googleapis.com/gcp-public-data-arco-era5/ar/"
              "full_37-1h-0p25deg-chunk-1.zarr-v3")
@@ -34,6 +34,9 @@ _BOLTZMANN_ERG_K = 1.380649e-16
 _AVOGADRO = 6.02214076e23
 _DRY_MOLAR_MASS_G_MOL = 28.9647
 _WATER_MOLAR_MASS_G_MOL = 18.01528
+_OZONE_MOLAR_MASS_G_MOL = 47.9982
+# One Dobson unit of ozone, as a mass per area.
+_DOBSON_KG_M2 = 2.1415e-5
 
 
 def specific_humidity_to_vmr(q):
@@ -97,6 +100,63 @@ def station_pressure_from_era5(column, site_altitude_km):
     if not height[0] <= site_m <= height[-1]:
         raise ValueError(f"the site at {site_m:.0f} m is outside ERA5's height range")
     return float(np.exp(np.interp(site_m, height, log_pressure)))
+
+
+def fetch_ozone(latitude, longitude, when):
+    """ERA5 ozone over a point: dry-air VMR on the 37 levels, and the total column (DU).
+
+    The levels are those of ``fetch_column`` for the same point and hour, so
+    ``column["height_m"]`` places them. ERA5's mass mixing ratio is per kg of
+    moist air; the difference from dry air is the water fraction, negligible
+    where ozone lives.
+    """
+
+    import fsspec
+    import zarr
+
+    store = zarr.open_consolidated(fsspec.get_mapper(ARCO_ERA5), mode="r")
+    index_lat = int(np.abs(store["latitude"][:] - latitude).argmin())
+    index_lon = int(np.abs(store["longitude"][:] - (longitude % 360.0)).argmin())
+    index_time = int((when - EPOCH).total_seconds() // 3600)
+    if not 0 <= index_time < store["time"].shape[0]:
+        raise ValueError(f"{when:%Y-%m-%d %H:%M} is outside the ERA5 archive")
+    mmr = store["ozone_mass_mixing_ratio"][index_time, :, index_lat, index_lon].astype(float)
+    total_du = float(store["total_column_ozone"][index_time, index_lat, index_lon]) / _DOBSON_KG_M2
+    return mmr * _DRY_MOLAR_MASS_G_MOL / _OZONE_MOLAR_MASS_G_MOL, total_du
+
+
+def with_era5_ozone(dry_vmr, column, ozone_vmr):
+    """``dry_vmr`` (a mapping or a function of altitude) with O3 taken from ERA5.
+
+    Inside ERA5's levels O3 is interpolated in its log against height above sea
+    level; above ERA5's top (1 hPa, ~48 km) the base profile's O3 shape is kept,
+    joined to ERA5's top value, or ERA5's top value is held when the base has no
+    O3. Every other gas is the base's. On the Kitt Peak 1990 FTS fits, AFGL O3
+    scaled by exp(-0.17) to exp(-0.50) and ERA5's needed none, and the residual
+    at pixels where O3 absorbs fell 2.13 -> 1.89 sigma (file 5).
+    """
+
+    order = np.argsort(column["height_m"])
+    height_km = np.asarray(column["height_m"], dtype=float)[order] / 1000.0
+    log_o3 = np.log(np.maximum(np.asarray(ozone_vmr, dtype=float)[order], 1.0e-14))
+
+    def dry(altitude_km):
+        altitude_km = np.asarray(altitude_km, dtype=float)
+        out = _dry_profile(dry_vmr, altitude_km)
+        out = {name: np.broadcast_to(value, altitude_km.shape).astype(float)
+               for name, value in out.items()}
+        era5 = np.exp(np.interp(altitude_km, height_km, log_o3))
+        above = altitude_km > height_km[-1]
+        if above.any() and "O3" in out:
+            base = out["O3"]
+            up = np.argsort(altitude_km, axis=None)
+            top = float(np.exp(np.interp(height_km[-1], altitude_km.ravel()[up],
+                                         np.log(np.maximum(base.ravel()[up], 1e-30)))))
+            era5 = np.where(above, base * np.exp(log_o3[-1]) / top, era5)
+        out["O3"] = era5
+        return out
+
+    return dry
 
 
 def build_era5_profile(column, surface_pressure_hpa, site_altitude_km, dry_vmr, edges_km,

@@ -25,8 +25,8 @@ Pairs:
   ``o3_present`` AFGL O3 added where production carries none;
   ``ch4_n2o_afgl``  CH4 and N2O with the AFGL shape instead of constant.
 
-The ERA5 ozone fetch lives here, not in ``tellurix.era5``, until a result
-justifies a package change.
+The ERA5 ozone fetch and merge are ``tellurix.era5.fetch_ozone`` and
+``with_era5_ozone``.
 
     UV_CACHE_DIR=.uv-cache uv run python scripts/compare_trace_gas_profiles.py
 """
@@ -50,7 +50,7 @@ from tellurix import (
     trim_wavenumber_grid,
 )
 from tellurix.era5 import (
-    ARCO_ERA5, EPOCH, build_era5_profile, fetch_column, station_pressure_from_era5,
+    build_era5_profile, fetch_column, fetch_ozone, station_pressure_from_era5, with_era5_ozone,
 )
 from tellurix.site_profile import DEFAULT_EDGES_KM, EPOCH_DRY_VMR, afgl_dry_vmr
 
@@ -83,23 +83,6 @@ IGRINS_WINDOWS = ((4300.0, 4330.0), (5000.0, 5030.0), (5600.0, 5630.0), (6300.0,
 IGRINS_R, IGRINS_AIRMASS = 45_000.0, 1.5
 
 
-def fetch_ozone(latitude, longitude, when):
-    """ERA5 ozone on its 37 levels, as dry-air VMR, plus the total column (DU)."""
-
-    import fsspec
-    import zarr
-
-    store = zarr.open_consolidated(fsspec.get_mapper(ARCO_ERA5), mode="r")
-    lat = int(np.abs(store["latitude"][:] - latitude).argmin())
-    lon = int(np.abs(store["longitude"][:] - (longitude % 360.0)).argmin())
-    t = int((when - EPOCH).total_seconds() // 3600)
-    mmr = store["ozone_mass_mixing_ratio"][t, :, lat, lon].astype(float)
-    total = float(store["total_column_ozone"][t, lat, lon]) / _DU_KG_M2
-    # ERA5's mixing ratio is per kg of moist air; the difference from dry air is
-    # the water fraction, negligible where ozone lives.
-    return mmr * _AIR_G_MOL / _O3_G_MOL, total
-
-
 def ozone_column_du(level_hpa, vmr, p_bottom_hpa, p_top_hpa=0.0):
     """Ozone between two pressures from level VMRs, integrated in pressure."""
 
@@ -109,27 +92,6 @@ def ozone_column_du(level_hpa, vmr, p_bottom_hpa, p_top_hpa=0.0):
     vv = np.interp(grid, p, v)
     mass = np.trapezoid(vv * _O3_G_MOL / _AIR_G_MOL, grid * 100.0) / 9.80665  # kg m-2
     return mass / _DU_KG_M2
-
-
-def with_ozone(base, column, ozone_vmr):
-    """``base`` dry VMRs with O3 from ERA5 levels, AFGL's shape above ERA5's top."""
-
-    height_km = column["height_m"] / 1000.0
-    order = np.argsort(height_km)
-    h, o3 = height_km[order], np.log(np.maximum(ozone_vmr[order], 1e-14))
-
-    def dry(altitude_km):
-        out = dict(base(altitude_km))
-        afgl = out["O3"]
-        inside = altitude_km <= h[-1]
-        era5 = np.exp(np.interp(altitude_km, h, o3))
-        # Join AFGL to ERA5's top level so the profile is continuous above it.
-        top_afgl = float(np.exp(np.interp(h[-1], altitude_km, np.log(afgl)))) if (
-            altitude_km.max() > h[-1]) else 1.0
-        out["O3"] = np.where(inside, era5, afgl * float(np.exp(o3[-1])) / top_afgl)
-        return out
-
-    return dry
 
 
 def replaced(base, values):
@@ -271,7 +233,7 @@ def main() -> None:
     ozone_vmr, total_du = fetch_ozone(case["latitude"], case["longitude"], when)
     station_hpa = station_pressure_from_era5(column, case["site_altitude_km"])
     afgl = functools.partial(afgl_dry_vmr, case["afgl"], epoch=case["epoch"])
-    era5_o3 = with_ozone(afgl, column, ozone_vmr)
+    era5_o3 = with_era5_ozone(afgl, column, ozone_vmr)
     surface = EPOCH_DRY_VMR[case["epoch"]]
     constant = replaced(afgl, {"CH4": surface["CH4"], "N2O": surface["N2O"]})
 

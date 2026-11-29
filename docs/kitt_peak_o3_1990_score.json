@@ -1,0 +1,3031 @@
+{
+ "about": "Files 4 and 5 with ERA5 O3 (data/profiles/kitt_peak_19901218_era5_o3.csv) against the 2026-11-09 lowcol run (AFGL O3), 2026-11-29. Only the O3 windows changed (spliced from data/corrected/solar/pilot_o3_1990/o3era5); every other window is the 2026-11-09 fit, whose model carries no O3. Written by scripts/score_telluric_correction.py --stem ftsspec_901218_N --authors photatl --relative-transmission lowcol=<old run> era5o3=<new run>; lowcol's pixels are scored for both.",
+ "files": {
+  "ftsspec_901218_4": {
+   "method": "niratl ships the authors' own corrected solar spectrum (Wallace, Hinkle & Livingston 1993). Ours minus theirs mixes both corrections' errors, so instead each is scored on its own, the same way: at pixels where the model transmission is below 0.97 and the solar model is flat (above 0.995 of its continuum), the rms of the corrected spectrum about a running mean of nearby pixels with neither solar nor telluric absorption. A perfect correction leaves noise there. The first and last 50 pixels are not scored: an edge pixel is inside the neighbouring page too (pages overlap by 5 cm-1), and a fit that leaves edges out should not be judged on them. Nor are pixels below a transmission of 0.15, which the corrected products blank: dividing by a saturated core turns a percent of model error into a spike that can outweigh the rest of a window. Two bins: every telluric pixel (T < 0.97) and the deep ones (T < 0.7).",
+   "settings": {
+    "stem": "ftsspec_901218_4",
+    "authors": "photatl",
+    "relative_transmission": true
+   },
+   "runs": {
+    "lowcol": "data/corrected/solar",
+    "era5o3": "data/corrected/solar/refit_o3_1990"
+   },
+   "summary": {
+    "telluric": {
+     "pages": 104,
+     "median_percent": {
+      "lowcol": 1.0544460820158377,
+      "era5o3": 1.0544460820158377,
+      "authors": 0.81094302645398
+     },
+     "pages_flatter_than_lowcol": {
+      "era5o3": 11,
+      "authors": 64
+     },
+     "pages_at_or_below_authors": {
+      "lowcol": 40,
+      "era5o3": 40
+     },
+     "pages_worse_than_authors_by_0p2": {
+      "lowcol": 52,
+      "era5o3": 52
+     }
+    },
+    "deep": {
+     "pages": 98,
+     "median_percent": {
+      "lowcol": 1.7274868297666544,
+      "era5o3": 1.7274868297666544,
+      "authors": 1.0541724758671494
+     },
+     "pages_flatter_than_lowcol": {
+      "era5o3": 11,
+      "authors": 81
+     },
+     "pages_at_or_below_authors": {
+      "lowcol": 17,
+      "era5o3": 17
+     },
+     "pages_worse_than_authors_by_0p2": {
+      "lowcol": 68,
+      "era5o3": 68
+     }
+    }
+   },
+   "pages": {
+    "ftsspec_901218_4_1966": {
+     "telluric": {
+      "pixels": 1309,
+      "lowcol": 2.276743818171151,
+      "era5o3": 2.2809545563716225,
+      "authors": 2.4276509046558625
+     },
+     "deep": {
+      "pixels": 379,
+      "lowcol": 3.588035670923664,
+      "era5o3": 3.59427261496751,
+      "authors": 3.545298557699018
+     }
+    },
+    "ftsspec_901218_4_2416": {
+     "telluric": {
+      "pixels": 1131,
+      "lowcol": 1.8046799127704904,
+      "era5o3": 1.8046799127704904,
+      "authors": 1.4263946743192095
+     },
+     "deep": {
+      "pixels": 67,
+      "lowcol": 3.4514926047997974,
+      "era5o3": 3.4514926047997974,
+      "authors": 2.5851573685556692
+     }
+    },
+    "ftsspec_901218_4_2446": {
+     "telluric": {
+      "pixels": 1291,
+      "lowcol": 1.17243160340297,
+      "era5o3": 1.17243160340297,
+      "authors": 1.046895556908215
+     },
+     "deep": {
+      "pixels": 46,
+      "lowcol": 1.9593522288955083,
+      "era5o3": 1.9593522288955083,
+      "authors": 1.0937797677906778
+     }
+    },
+    "ftsspec_901218_4_2476": {
+     "telluric": {
+      "pixels": 1008,
+      "lowcol": 1.0282020777141057,
+      "era5o3": 1.0282020777141057,
+      "authors": 0.8991394754883406
+     },
+     "deep": {
+      "pixels": 54,
+      "lowcol": 1.1961233527860824,
+      "era5o3": 1.1961233527860824,
+      "authors": 0.9514170484483702
+     }
+    },
+    "ftsspec_901218_4_2506": {
+     "telluric": {
+      "pixels": 884,
+      "lowcol": 1.1851852153508582,
+      "era5o3": 1.1851852153508582,
+      "authors": 0.9588101634480548
+     },
+     "deep": {
+      "pixels": 73,
+      "lowcol": 1.5779274455139654,
+      "era5o3": 1.5779274455139654,
+      "authors": 1.2047017358114225
+     }
+    },
+    "ftsspec_901218_4_2596": {
+     "telluric": {
+      "pixels": 1601,
+      "lowcol": 0.7243856662969186,
+      "era5o3": 0.7243856662969186,
+      "authors": 0.7691865746592117
+     },
+     "deep": {
+      "pixels": 77,
+      "lowcol": 1.4300704823711008,
+      "era5o3": 1.4300704823711008,
+      "authors": 1.0435255394635075
+     }
+    },
+    "ftsspec_901218_4_2626": {
+     "telluric": {
+      "pixels": 1301,
+      "lowcol": 0.7698958214400923,
+      "era5o3": 0.7698958214400923,
+      "authors": 0.5469609883268023
+     },
+     "deep": {
+      "pixels": 115,
+      "lowcol": 1.4243728068826311,
+      "era5o3": 1.4243728068826311,
+      "authors": 1.281683365422281
+     }
+    },
+    "ftsspec_901218_4_2656": {
+     "telluric": {
+      "pixels": 856,
+      "lowcol": 0.8797725209419324,
+      "era5o3": 0.8797725209419324,
+      "authors": 0.5594852568452077
+     },
+     "deep": {
+      "pixels": 103,
+      "lowcol": 1.735915682924292,
+      "era5o3": 1.735915682924292,
+      "authors": 0.9850960593641078
+     }
+    },
+    "ftsspec_901218_4_2686": {
+     "telluric": {
+      "pixels": 1035,
+      "lowcol": 1.0284161468576614,
+      "era5o3": 1.0283118283664767,
+      "authors": 0.8262692496127242
+     },
+     "deep": {
+      "pixels": 89,
+      "lowcol": 2.2602107883410865,
+      "era5o3": 2.260032438010739,
+      "authors": 1.2613815217660003
+     }
+    },
+    "ftsspec_901218_4_2716": {
+     "telluric": {
+      "pixels": 1306,
+      "lowcol": 1.021454148158778,
+      "era5o3": 1.0187251786777163,
+      "authors": 1.1316617083595875
+     },
+     "deep": {
+      "pixels": 158,
+      "lowcol": 1.7041752024354113,
+      "era5o3": 1.7047112589879097,
+      "authors": 1.9796535337615981
+     }
+    },
+    "ftsspec_901218_4_2746": {
+     "telluric": {
+      "pixels": 1747,
+      "lowcol": 1.0317774736184784,
+      "era5o3": 0.9650095207027094,
+      "authors": 0.5945381676947321
+     },
+     "deep": {
+      "pixels": 172,
+      "lowcol": 2.2826463386839246,
+      "era5o3": 2.167666934388761,
+      "authors": 1.1041923762298982
+     }
+    },
+    "ftsspec_901218_4_2776": {
+     "telluric": {
+      "pixels": 2149,
+      "lowcol": 1.5302059411231819,
+      "era5o3": 1.4369594449706937,
+      "authors": 0.876445174299937
+     },
+     "deep": {
+      "pixels": 407,
+      "lowcol": 2.537849183491397,
+      "era5o3": 2.422305331155996,
+      "authors": 1.2508670450251214
+     }
+    },
+    "ftsspec_901218_4_2806": {
+     "telluric": {
+      "pixels": 1870,
+      "lowcol": 2.759283688896605,
+      "era5o3": 2.759289462378357,
+      "authors": 0.7956168032952358
+     },
+     "deep": {
+      "pixels": 324,
+      "lowcol": 5.291424427805613,
+      "era5o3": 5.291440999262521,
+      "authors": 0.8214230505111735
+     }
+    },
+    "ftsspec_901218_4_2836": {
+     "telluric": {
+      "pixels": 1556,
+      "lowcol": 2.6443975497637937,
+      "era5o3": 2.644372444359465,
+      "authors": 0.7303259077323502
+     },
+     "deep": {
+      "pixels": 152,
+      "lowcol": 6.689552213307221,
+      "era5o3": 6.689230004093524,
+      "authors": 0.8797574101655172
+     }
+    },
+    "ftsspec_901218_4_2866": {
+     "telluric": {
+      "pixels": 1911,
+      "lowcol": 2.388390847267001,
+      "era5o3": 2.387969774382905,
+      "authors": 0.555957109403857
+     },
+     "deep": {
+      "pixels": 280,
+      "lowcol": 4.9519812422761715,
+      "era5o3": 4.951352225522812,
+      "authors": 0.79208099551449
+     }
+    },
+    "ftsspec_901218_4_2896": {
+     "telluric": {
+      "pixels": 1735,
+      "lowcol": 1.8445516536394184,
+      "era5o3": 1.8445516536394184,
+      "authors": 0.9824447037624138
+     },
+     "deep": {
+      "pixels": 249,
+      "lowcol": 3.602987276084582,
+      "era5o3": 3.602987276084582,
+      "authors": 0.966168977957509
+     }
+    },
+    "ftsspec_901218_4_3136": {
+     "telluric": {
+      "pixels": 1954,
+      "lowcol": 3.482266779745495,
+      "era5o3": 3.48290633698055,
+      "authors": 1.889166450413687
+     },
+     "deep": {
+      "pixels": 338,
+      "lowcol": 7.725506407081662,
+      "era5o3": 7.722224521589601,
+      "authors": 2.2138765006593046
+     }
+    },
+    "ftsspec_901218_4_3166": {
+     "telluric": {
+      "pixels": 1802,
+      "lowcol": 2.032467897194429,
+      "era5o3": 2.028654666697656,
+      "authors": 2.1880629057479695
+     },
+     "deep": {
+      "pixels": 542,
+      "lowcol": 3.52297706244469,
+      "era5o3": 3.518478376303212,
+      "authors": 2.720689989197401
+     }
+    },
+    "ftsspec_901218_4_3226": {
+     "telluric": {
+      "pixels": 1506,
+      "lowcol": 1.297506373965984,
+      "era5o3": 1.297506373965984,
+      "authors": 1.7836459769199966
+     },
+     "deep": {
+      "pixels": 846,
+      "lowcol": 1.639602798474097,
+      "era5o3": 1.639602798474097,
+      "authors": 2.19648124678976
+     }
+    },
+    "ftsspec_901218_4_3256": {
+     "telluric": {
+      "pixels": 1118,
+      "lowcol": 1.0892618870483384,
+      "era5o3": 1.0892618870483384,
+      "authors": 0.8572988158920368
+     },
+     "deep": {
+      "pixels": 599,
+      "lowcol": 1.285965676634171,
+      "era5o3": 1.285965676634171,
+      "authors": 1.092240889449149
+     }
+    },
+    "ftsspec_901218_4_4036": {
+     "telluric": {
+      "pixels": 1675,
+      "lowcol": 1.1696937819485342,
+      "era5o3": 1.1695964268081767,
+      "authors": 0.4768649559451713
+     },
+     "deep": {
+      "pixels": 241,
+      "lowcol": 1.7031837009271367,
+      "era5o3": 1.7027716414451344,
+      "authors": 0.9798584900046697
+     }
+    },
+    "ftsspec_901218_4_4096": {
+     "telluric": {
+      "pixels": 1353,
+      "lowcol": 1.470842870623114,
+      "era5o3": 1.470842870623114,
+      "authors": 0.4970711516492768
+     },
+     "deep": {
+      "pixels": 211,
+      "lowcol": 1.742067258125625,
+      "era5o3": 1.742067258125625,
+      "authors": 0.9446933543878804
+     }
+    },
+    "ftsspec_901218_4_4126": {
+     "telluric": {
+      "pixels": 1374,
+      "lowcol": 1.8370762830706817,
+      "era5o3": 1.8370762830706817,
+      "authors": 0.5521087627782667
+     },
+     "deep": {
+      "pixels": 249,
+      "lowcol": 2.8215669136895407,
+      "era5o3": 2.8215669136895407,
+      "authors": 1.0909484477331512
+     }
+    },
+    "ftsspec_901218_4_4156": {
+     "telluric": {
+      "pixels": 1475,
+      "lowcol": 1.598111995041072,
+      "era5o3": 1.598111995041072,
+      "authors": 0.582843812418608
+     },
+     "deep": {
+      "pixels": 241,
+      "lowcol": 2.1929061845506843,
+      "era5o3": 2.1929061845506843,
+      "authors": 0.8908940175029485
+     }
+    },
+    "ftsspec_901218_4_4186": {
+     "telluric": {
+      "pixels": 1360,
+      "lowcol": 0.9633274025849421,
+      "era5o3": 0.9633274025849421,
+      "authors": 0.7026904595757455
+     },
+     "deep": {
+      "pixels": 216,
+      "lowcol": 1.3268700579150023,
+      "era5o3": 1.3268700579150023,
+      "authors": 0.9983681412470601
+     }
+    },
+    "ftsspec_901218_4_4216": {
+     "telluric": {
+      "pixels": 1274,
+      "lowcol": 1.0466625770106,
+      "era5o3": 1.0466625770106,
+      "authors": 0.3578679838805675
+     },
+     "deep": {
+      "pixels": 218,
+      "lowcol": 1.5215202257048384,
+      "era5o3": 1.5215202257048384,
+      "authors": 0.574075062125057
+     }
+    },
+    "ftsspec_901218_4_4246": {
+     "telluric": {
+      "pixels": 1648,
+      "lowcol": 1.2043837812480644,
+      "era5o3": 1.2043837812480644,
+      "authors": 0.4337393628972113
+     },
+     "deep": {
+      "pixels": 441,
+      "lowcol": 1.7101330563473762,
+      "era5o3": 1.7101330563473762,
+      "authors": 0.57320642079037
+     }
+    },
+    "ftsspec_901218_4_4276": {
+     "telluric": {
+      "pixels": 1376,
+      "lowcol": 0.6579304946995034,
+      "era5o3": 0.6579304946995034,
+      "authors": 0.44065140703006406
+     },
+     "deep": {
+      "pixels": 190,
+      "lowcol": 0.9986204621991364,
+      "era5o3": 0.9986204621991364,
+      "authors": 0.6410000193968644
+     }
+    },
+    "ftsspec_901218_4_4306": {
+     "telluric": {
+      "pixels": 1319,
+      "lowcol": 0.7257728943309035,
+      "era5o3": 0.7257728943309035,
+      "authors": 0.5009302618742223
+     },
+     "deep": {
+      "pixels": 310,
+      "lowcol": 1.0880209518940163,
+      "era5o3": 1.0880209518940163,
+      "authors": 0.558237448394664
+     }
+    },
+    "ftsspec_901218_4_4366": {
+     "telluric": {
+      "pixels": 1537,
+      "lowcol": 1.9080009286061843,
+      "era5o3": 1.9080009286061843,
+      "authors": 0.4108737042607124
+     },
+     "deep": {
+      "pixels": 190,
+      "lowcol": 3.3742303116362344,
+      "era5o3": 3.3742303116362344,
+      "authors": 0.5327317795029224
+     }
+    },
+    "ftsspec_901218_4_4396": {
+     "telluric": {
+      "pixels": 1758,
+      "lowcol": 1.3591437309193413,
+      "era5o3": 1.3591437309193413,
+      "authors": 0.3765795145666383
+     },
+     "deep": {
+      "pixels": 227,
+      "lowcol": 2.6198807320296997,
+      "era5o3": 2.6198807320296997,
+      "authors": 0.5920997203674974
+     }
+    },
+    "ftsspec_901218_4_4426": {
+     "telluric": {
+      "pixels": 1937,
+      "lowcol": 1.1960014612961003,
+      "era5o3": 1.1960014612961003,
+      "authors": 0.5634816114082345
+     },
+     "deep": {
+      "pixels": 197,
+      "lowcol": 2.588150464558202,
+      "era5o3": 2.588150464558202,
+      "authors": 0.6298070028890048
+     }
+    },
+    "ftsspec_901218_4_4456": {
+     "telluric": {
+      "pixels": 1513,
+      "lowcol": 1.218263588434682,
+      "era5o3": 1.218263588434682,
+      "authors": 0.33788293349167087
+     },
+     "deep": {
+      "pixels": 126,
+      "lowcol": 2.143797665718609,
+      "era5o3": 2.143797665718609,
+      "authors": 0.5009223290598473
+     }
+    },
+    "ftsspec_901218_4_4486": {
+     "telluric": {
+      "pixels": 969,
+      "lowcol": 0.8213631323811341,
+      "era5o3": 0.8213631323811341,
+      "authors": 0.2626538676524478
+     },
+     "deep": {
+      "pixels": 46,
+      "lowcol": 1.6433608780646174,
+      "era5o3": 1.6433608780646174,
+      "authors": 0.5650009712444507
+     }
+    },
+    "ftsspec_901218_4_4516": {
+     "telluric": {
+      "pixels": 1111,
+      "lowcol": 1.260990365684026,
+      "era5o3": 1.260990365684026,
+      "authors": 0.5679816758255374
+     },
+     "deep": {
+      "pixels": 161,
+      "lowcol": 2.3241271273776993,
+      "era5o3": 2.3241271273776993,
+      "authors": 0.7227827916534038
+     }
+    },
+    "ftsspec_901218_4_4546": {
+     "telluric": {
+      "pixels": 666,
+      "lowcol": 0.5768940396760388,
+      "era5o3": 0.5768940396760388,
+      "authors": 0.3344777963382488
+     },
+     "deep": {
+      "pixels": 55,
+      "lowcol": 0.7032771780174099,
+      "era5o3": 0.7032771780174099,
+      "authors": 0.5224603295223497
+     }
+    },
+    "ftsspec_901218_4_4576": {
+     "telluric": {
+      "pixels": 339,
+      "lowcol": 0.7550818548402684,
+      "era5o3": 0.7550818548402684,
+      "authors": 0.541424371509865
+     },
+     "deep": {
+      "pixels": 48,
+      "lowcol": 1.41396482160422,
+      "era5o3": 1.41396482160422,
+      "authors": 0.9888316105675886
+     }
+    },
+    "ftsspec_901218_4_4636": {
+     "telluric": {
+      "pixels": 646,
+      "lowcol": 0.471653366661123,
+      "era5o3": 0.4710514299543813,
+      "authors": 0.6511689362968572
+     },
+     "deep": {
+      "pixels": 11,
+      "lowcol": 0.4079652280503977,
+      "era5o3": 0.4075860623111051,
+      "authors": 1.4070900848733052
+     }
+    },
+    "ftsspec_901218_4_4666": {
+     "telluric": {
+      "pixels": 43,
+      "lowcol": 0.402455368753116,
+      "era5o3": 0.40704240111489215,
+      "authors": 0.1713439232429093
+     }
+    },
+    "ftsspec_901218_4_4696": {
+     "telluric": {
+      "pixels": 469,
+      "lowcol": 0.58138458256923,
+      "era5o3": 0.58138458256923,
+      "authors": 0.5888767190135498
+     },
+     "deep": {
+      "pixels": 23,
+      "lowcol": 1.093407460762595,
+      "era5o3": 1.093407460762595,
+      "authors": 0.2914909724575178
+     }
+    },
+    "ftsspec_901218_4_4726": {
+     "telluric": {
+      "pixels": 639,
+      "lowcol": 0.4642021144896501,
+      "era5o3": 0.4642021144896501,
+      "authors": 0.30730968113381296
+     },
+     "deep": {
+      "pixels": 20,
+      "lowcol": 0.6661292863396933,
+      "era5o3": 0.6661292863396933,
+      "authors": 0.49203760389909146
+     }
+    },
+    "ftsspec_901218_4_4756": {
+     "telluric": {
+      "pixels": 1376,
+      "lowcol": 0.3844641645162398,
+      "era5o3": 0.3844641645162398,
+      "authors": 0.5251556636933689
+     },
+     "deep": {
+      "pixels": 127,
+      "lowcol": 0.7390412549279272,
+      "era5o3": 0.7390412549279272,
+      "authors": 0.8076619730645314
+     }
+    },
+    "ftsspec_901218_4_4786": {
+     "telluric": {
+      "pixels": 2013,
+      "lowcol": 1.4359592592920183,
+      "era5o3": 1.4359592592920183,
+      "authors": 1.2899806822525248
+     },
+     "deep": {
+      "pixels": 332,
+      "lowcol": 1.2473308721056298,
+      "era5o3": 1.2473308721056298,
+      "authors": 0.7000267659542843
+     }
+    },
+    "ftsspec_901218_4_4876": {
+     "telluric": {
+      "pixels": 1814,
+      "lowcol": 0.8527224687906655,
+      "era5o3": 0.8527078413863692,
+      "authors": 0.5127631636047758
+     },
+     "deep": {
+      "pixels": 384,
+      "lowcol": 1.6098469039818954,
+      "era5o3": 1.609428087461981,
+      "authors": 0.8282319173587663
+     }
+    },
+    "ftsspec_901218_4_4906": {
+     "telluric": {
+      "pixels": 1941,
+      "lowcol": 0.7311227399985576,
+      "era5o3": 0.729832247536385,
+      "authors": 0.5118397421832072
+     },
+     "deep": {
+      "pixels": 425,
+      "lowcol": 1.186974028472534,
+      "era5o3": 1.1860481278504575,
+      "authors": 0.7663799993283978
+     }
+    },
+    "ftsspec_901218_4_4996": {
+     "telluric": {
+      "pixels": 1135,
+      "lowcol": 1.2183853144453793,
+      "era5o3": 1.2183853144453793,
+      "authors": 0.5377662041745773
+     },
+     "deep": {
+      "pixels": 427,
+      "lowcol": 1.2752475377558172,
+      "era5o3": 1.2752475377558172,
+      "authors": 0.6105708185204233
+     }
+    },
+    "ftsspec_901218_4_5026": {
+     "telluric": {
+      "pixels": 1306,
+      "lowcol": 1.6519070983368231,
+      "era5o3": 1.6519070983368231,
+      "authors": 0.5322751870140525
+     },
+     "deep": {
+      "pixels": 142,
+      "lowcol": 2.635679328426296,
+      "era5o3": 2.635679328426296,
+      "authors": 1.0734228105893573
+     }
+    },
+    "ftsspec_901218_4_5566": {
+     "telluric": {
+      "pixels": 1054,
+      "lowcol": 2.29895119100978,
+      "era5o3": 2.29895119100978,
+      "authors": 1.7667632475594996
+     },
+     "deep": {
+      "pixels": 280,
+      "lowcol": 3.6177876686605375,
+      "era5o3": 3.6177876686605375,
+      "authors": 1.7198614069249856
+     }
+    },
+    "ftsspec_901218_4_5596": {
+     "telluric": {
+      "pixels": 809,
+      "lowcol": 1.3124921623905577,
+      "era5o3": 1.3124921623905577,
+      "authors": 0.9013453540761316
+     },
+     "deep": {
+      "pixels": 208,
+      "lowcol": 2.060097866472516,
+      "era5o3": 2.060097866472516,
+      "authors": 1.1687160240664538
+     }
+    },
+    "ftsspec_901218_4_5626": {
+     "telluric": {
+      "pixels": 594,
+      "lowcol": 1.1288850102971866,
+      "era5o3": 1.1288850102971866,
+      "authors": 0.7574791382730361
+     },
+     "deep": {
+      "pixels": 82,
+      "lowcol": 1.7890466143644264,
+      "era5o3": 1.7890466143644264,
+      "authors": 1.054338558655793
+     }
+    },
+    "ftsspec_901218_4_5656": {
+     "telluric": {
+      "pixels": 586,
+      "lowcol": 1.8910914247337915,
+      "era5o3": 1.8910914247337915,
+      "authors": 1.8644977616211194
+     },
+     "deep": {
+      "pixels": 41,
+      "lowcol": 0.9582347425967648,
+      "era5o3": 0.9582347425967648,
+      "authors": 0.6618853757507955
+     }
+    },
+    "ftsspec_901218_4_5686": {
+     "telluric": {
+      "pixels": 340,
+      "lowcol": 1.5764619301182776,
+      "era5o3": 1.5764619301182776,
+      "authors": 1.6502905352175135
+     },
+     "deep": {
+      "pixels": 25,
+      "lowcol": 0.6553186350357532,
+      "era5o3": 0.6553186350357532,
+      "authors": 1.2802077458912475
+     }
+    },
+    "ftsspec_901218_4_5776": {
+     "telluric": {
+      "pixels": 244,
+      "lowcol": 0.576797443971832,
+      "era5o3": 0.576797443971832,
+      "authors": 0.30735181477109225
+     },
+     "deep": {
+      "pixels": 17,
+      "lowcol": 1.373678274797911,
+      "era5o3": 1.373678274797911,
+      "authors": 0.6016357848561957
+     }
+    },
+    "ftsspec_901218_4_5806": {
+     "telluric": {
+      "pixels": 432,
+      "lowcol": 0.7515741419295634,
+      "era5o3": 0.7515741419295634,
+      "authors": 0.48838739373564427
+     },
+     "deep": {
+      "pixels": 41,
+      "lowcol": 1.3233503982427695,
+      "era5o3": 1.3233503982427695,
+      "authors": 0.5180665234177821
+     }
+    },
+    "ftsspec_901218_4_5836": {
+     "telluric": {
+      "pixels": 720,
+      "lowcol": 0.8880108843915595,
+      "era5o3": 0.8880108843915595,
+      "authors": 0.6596118184314941
+     },
+     "deep": {
+      "pixels": 26,
+      "lowcol": 1.3478547704127701,
+      "era5o3": 1.3478547704127701,
+      "authors": 1.0540063930785057
+     }
+    },
+    "ftsspec_901218_4_5866": {
+     "telluric": {
+      "pixels": 478,
+      "lowcol": 1.0490319540620785,
+      "era5o3": 1.0490319540620785,
+      "authors": 0.8322659909421748
+     },
+     "deep": {
+      "pixels": 17,
+      "lowcol": 1.8062219600272544,
+      "era5o3": 1.8062219600272544,
+      "authors": 0.2667714756341963
+     }
+    },
+    "ftsspec_901218_4_5896": {
+     "telluric": {
+      "pixels": 256,
+      "lowcol": 0.864318074148063,
+      "era5o3": 0.864318074148063,
+      "authors": 0.35569212472359196
+     },
+     "deep": {
+      "pixels": 28,
+      "lowcol": 1.8814806658630858,
+      "era5o3": 1.8814806658630858,
+      "authors": 0.31263744357541035
+     }
+    },
+    "ftsspec_901218_4_5986": {
+     "telluric": {
+      "pixels": 215,
+      "lowcol": 0.9905570184332203,
+      "era5o3": 0.9905570184332203,
+      "authors": 0.6619016215266946
+     },
+     "deep": {
+      "pixels": 18,
+      "lowcol": 1.6442865363265362,
+      "era5o3": 1.6442865363265362,
+      "authors": 0.5679883989973277
+     }
+    },
+    "ftsspec_901218_4_6016": {
+     "telluric": {
+      "pixels": 139,
+      "lowcol": 0.5032619774130401,
+      "era5o3": 0.5032619774130401,
+      "authors": 0.4516099373582332
+     }
+    },
+    "ftsspec_901218_4_6106": {
+     "telluric": {
+      "pixels": 60,
+      "lowcol": 1.8222667602816391,
+      "era5o3": 1.8222667602816391,
+      "authors": 1.7404814289222519
+     }
+    },
+    "ftsspec_901218_4_6136": {
+     "telluric": {
+      "pixels": 126,
+      "lowcol": 1.1460357365553335,
+      "era5o3": 1.1460357365553335,
+      "authors": 1.265219186082193
+     }
+    },
+    "ftsspec_901218_4_7426": {
+     "telluric": {
+      "pixels": 1605,
+      "lowcol": 1.7012654565911334,
+      "era5o3": 1.7012654565911334,
+      "authors": 1.453471771756842
+     },
+     "deep": {
+      "pixels": 506,
+      "lowcol": 2.7356469224732187,
+      "era5o3": 2.7356469224732187,
+      "authors": 2.037080391526524
+     }
+    },
+    "ftsspec_901218_4_7456": {
+     "telluric": {
+      "pixels": 1380,
+      "lowcol": 0.6607476872176115,
+      "era5o3": 0.6607476872176115,
+      "authors": 1.090596180836287
+     },
+     "deep": {
+      "pixels": 180,
+      "lowcol": 1.0958581371424645,
+      "era5o3": 1.0958581371424645,
+      "authors": 1.6462244462648798
+     }
+    },
+    "ftsspec_901218_4_7486": {
+     "telluric": {
+      "pixels": 1553,
+      "lowcol": 0.8582937582160093,
+      "era5o3": 0.8582937582160093,
+      "authors": 1.214672238133779
+     },
+     "deep": {
+      "pixels": 363,
+      "lowcol": 1.5221210032279906,
+      "era5o3": 1.5221210032279906,
+      "authors": 1.4127899818085576
+     }
+    },
+    "ftsspec_901218_4_7516": {
+     "telluric": {
+      "pixels": 1484,
+      "lowcol": 0.6806694409887539,
+      "era5o3": 0.6806694409887539,
+      "authors": 1.0199180971607387
+     },
+     "deep": {
+      "pixels": 215,
+      "lowcol": 1.468362305815453,
+      "era5o3": 1.468362305815453,
+      "authors": 1.3054376669151961
+     }
+    },
+    "ftsspec_901218_4_7546": {
+     "telluric": {
+      "pixels": 1328,
+      "lowcol": 0.5637590597452337,
+      "era5o3": 0.5637590597452337,
+      "authors": 0.8751329989568327
+     },
+     "deep": {
+      "pixels": 180,
+      "lowcol": 1.0740076540567804,
+      "era5o3": 1.0740076540567804,
+      "authors": 1.178057741196744
+     }
+    },
+    "ftsspec_901218_4_7576": {
+     "telluric": {
+      "pixels": 977,
+      "lowcol": 0.8809331678592442,
+      "era5o3": 0.8809331678592442,
+      "authors": 1.3926888322389386
+     },
+     "deep": {
+      "pixels": 140,
+      "lowcol": 1.6178175823741974,
+      "era5o3": 1.6178175823741974,
+      "authors": 1.6893823144698097
+     }
+    },
+    "ftsspec_901218_4_7606": {
+     "telluric": {
+      "pixels": 1107,
+      "lowcol": 0.6564362166214044,
+      "era5o3": 0.6564362166214044,
+      "authors": 0.8729329717097922
+     },
+     "deep": {
+      "pixels": 112,
+      "lowcol": 1.4557553845272073,
+      "era5o3": 1.4557553845272073,
+      "authors": 1.0215895153970895
+     }
+    },
+    "ftsspec_901218_4_7636": {
+     "telluric": {
+      "pixels": 648,
+      "lowcol": 0.5934540847325104,
+      "era5o3": 0.5934540847325104,
+      "authors": 0.5435543403661215
+     },
+     "deep": {
+      "pixels": 44,
+      "lowcol": 0.9691074007993847,
+      "era5o3": 0.9691074007993847,
+      "authors": 0.7560496112606727
+     }
+    },
+    "ftsspec_901218_4_7666": {
+     "telluric": {
+      "pixels": 493,
+      "lowcol": 0.8555433166191586,
+      "era5o3": 0.8555433166191586,
+      "authors": 0.5258959472694362
+     },
+     "deep": {
+      "pixels": 80,
+      "lowcol": 1.7760057634502244,
+      "era5o3": 1.7760057634502244,
+      "authors": 0.7509471701613558
+     }
+    },
+    "ftsspec_901218_4_7696": {
+     "telluric": {
+      "pixels": 423,
+      "lowcol": 0.5854611223176371,
+      "era5o3": 0.5854611223176371,
+      "authors": 0.48984466558977396
+     },
+     "deep": {
+      "pixels": 32,
+      "lowcol": 1.1160567250355409,
+      "era5o3": 1.1160567250355409,
+      "authors": 0.3415371437074498
+     }
+    },
+    "ftsspec_901218_4_7726": {
+     "telluric": {
+      "pixels": 242,
+      "lowcol": 0.40033858174989634,
+      "era5o3": 0.40033858174989634,
+      "authors": 0.47908395529755626
+     },
+     "deep": {
+      "pixels": 9,
+      "lowcol": 0.9577795646740159,
+      "era5o3": 0.9577795646740159,
+      "authors": 0.5221043193386141
+     }
+    },
+    "ftsspec_901218_4_7756": {
+     "telluric": {
+      "pixels": 75,
+      "lowcol": 0.4133110422918634,
+      "era5o3": 0.4133110422918634,
+      "authors": 0.23366381702570935
+     }
+    },
+    "ftsspec_901218_4_7846": {
+     "telluric": {
+      "pixels": 1786,
+      "lowcol": 0.9988865473747874,
+      "era5o3": 0.9988865473747874,
+      "authors": 1.194342976411799
+     },
+     "deep": {
+      "pixels": 111,
+      "lowcol": 1.3217226900411547,
+      "era5o3": 1.3217226900411547,
+      "authors": 1.3346317065204287
+     }
+    },
+    "ftsspec_901218_4_7876": {
+     "telluric": {
+      "pixels": 859,
+      "lowcol": 1.0195395398505769,
+      "era5o3": 1.0195395398505769,
+      "authors": 2.1649868900388407
+     },
+     "deep": {
+      "pixels": 159,
+      "lowcol": 1.5405017990275414,
+      "era5o3": 1.5405017990275414,
+      "authors": 2.454519618429397
+     }
+    },
+    "ftsspec_901218_4_7906": {
+     "telluric": {
+      "pixels": 1508,
+      "lowcol": 1.0915701454061078,
+      "era5o3": 1.0915701454061078,
+      "authors": 1.1754898395686275
+     },
+     "deep": {
+      "pixels": 96,
+      "lowcol": 0.8489300838248349,
+      "era5o3": 0.8489300838248349,
+      "authors": 0.6793458564977232
+     }
+    },
+    "ftsspec_901218_4_7936": {
+     "telluric": {
+      "pixels": 803,
+      "lowcol": 0.7649222872225928,
+      "era5o3": 0.7649222872225928,
+      "authors": 1.3343991291240505
+     },
+     "deep": {
+      "pixels": 25,
+      "lowcol": 2.7152706735384013,
+      "era5o3": 2.7152706735384013,
+      "authors": 2.2941962775789095
+     }
+    },
+    "ftsspec_901218_4_7966": {
+     "telluric": {
+      "pixels": 143,
+      "lowcol": 0.5511381577535354,
+      "era5o3": 0.5511381577535354,
+      "authors": 1.0987608386217578
+     },
+     "deep": {
+      "pixels": 12,
+      "lowcol": 1.2485157976917258,
+      "era5o3": 1.2485157976917258,
+      "authors": 1.3487250175479866
+     }
+    },
+    "ftsspec_901218_4_7996": {
+     "telluric": {
+      "pixels": 44,
+      "lowcol": 0.7817074054610514,
+      "era5o3": 0.7817074054610514,
+      "authors": 1.071736038540814
+     },
+     "deep": {
+      "pixels": 6,
+      "lowcol": 1.2070379835441747,
+      "era5o3": 1.2070379835441747,
+      "authors": 1.1281361958254543
+     }
+    },
+    "ftsspec_901218_4_8086": {
+     "telluric": {
+      "pixels": 91,
+      "lowcol": 1.1294987540958326,
+      "era5o3": 1.1294987540958326,
+      "authors": 0.566233041870091
+     }
+    },
+    "ftsspec_901218_4_8116": {
+     "telluric": {
+      "pixels": 178,
+      "lowcol": 1.0926236728561436,
+      "era5o3": 1.0926236728561436,
+      "authors": 0.5642579279120262
+     },
+     "deep": {
+      "pixels": 7,
+      "lowcol": 3.351846377527618,
+      "era5o3": 3.351846377527618,
+      "authors": 0.7537883463962669
+     }
+    },
+    "ftsspec_901218_4_8146": {
+     "telluric": {
+      "pixels": 458,
+      "lowcol": 0.7803627750889802,
+      "era5o3": 0.7803627750889802,
+      "authors": 0.6598983060221327
+     },
+     "deep": {
+      "pixels": 22,
+      "lowcol": 0.904732548833073,
+      "era5o3": 0.904732548833073,
+      "authors": 0.8740294736556966
+     }
+    },
+    "ftsspec_901218_4_8176": {
+     "telluric": {
+      "pixels": 609,
+      "lowcol": 1.3304692141192356,
+      "era5o3": 1.3304692141192356,
+      "authors": 0.7273531116007201
+     },
+     "deep": {
+      "pixels": 64,
+      "lowcol": 3.217251183677223,
+      "era5o3": 3.217251183677223,
+      "authors": 0.7145442193614875
+     }
+    },
+    "ftsspec_901218_4_8206": {
+     "telluric": {
+      "pixels": 604,
+      "lowcol": 1.118424964673545,
+      "era5o3": 1.118424964673545,
+      "authors": 0.47463822444324705
+     },
+     "deep": {
+      "pixels": 51,
+      "lowcol": 2.5322331978048886,
+      "era5o3": 2.5322331978048886,
+      "authors": 0.6977302126343241
+     }
+    },
+    "ftsspec_901218_4_8236": {
+     "telluric": {
+      "pixels": 550,
+      "lowcol": 0.8637992223974499,
+      "era5o3": 0.8637992223974499,
+      "authors": 1.1246215638570098
+     },
+     "deep": {
+      "pixels": 48,
+      "lowcol": 1.9247363417858248,
+      "era5o3": 1.9247363417858248,
+      "authors": 1.5630543006026145
+     }
+    },
+    "ftsspec_901218_4_8266": {
+     "telluric": {
+      "pixels": 629,
+      "lowcol": 0.8052191381120001,
+      "era5o3": 0.8052191381120001,
+      "authors": 0.8387589584854083
+     },
+     "deep": {
+      "pixels": 79,
+      "lowcol": 1.6076601607703127,
+      "era5o3": 1.6076601607703127,
+      "authors": 1.2265345198765323
+     }
+    },
+    "ftsspec_901218_4_8296": {
+     "telluric": {
+      "pixels": 627,
+      "lowcol": 0.8360150237905406,
+      "era5o3": 0.8360150237905406,
+      "authors": 1.3901611300861259
+     },
+     "deep": {
+      "pixels": 93,
+      "lowcol": 1.5668901743642938,
+      "era5o3": 1.5668901743642938,
+      "authors": 1.4628811063914577
+     }
+    },
+    "ftsspec_901218_4_8326": {
+     "telluric": {
+      "pixels": 247,
+      "lowcol": 0.739348421651889,
+      "era5o3": 0.739348421651889,
+      "authors": 0.5960221393082972
+     },
+     "deep": {
+      "pixels": 21,
+      "lowcol": 1.807053624759554,
+      "era5o3": 1.807053624759554,
+      "authors": 0.6032838096151764
+     }
+    },
+    "ftsspec_901218_4_8356": {
+     "telluric": {
+      "pixels": 836,
+      "lowcol": 0.8169176582643283,
+      "era5o3": 0.8169176582643283,
+      "authors": 0.5991325214210298
+     },
+     "deep": {
+      "pixels": 76,
+      "lowcol": 1.7190579766090168,
+      "era5o3": 1.7190579766090168,
+      "authors": 0.6480725063579704
+     }
+    },
+    "ftsspec_901218_4_8386": {
+     "telluric": {
+      "pixels": 647,
+      "lowcol": 0.7916231380368642,
+      "era5o3": 0.7916231380368642,
+      "authors": 0.9691331741543043
+     },
+     "deep": {
+      "pixels": 56,
+      "lowcol": 1.8530825875780637,
+      "era5o3": 1.8530825875780637,
+      "authors": 1.3619940004389195
+     }
+    },
+    "ftsspec_901218_4_8416": {
+     "telluric": {
+      "pixels": 1015,
+      "lowcol": 1.1872443903092273,
+      "era5o3": 1.1872443903092273,
+      "authors": 1.586468968588781
+     },
+     "deep": {
+      "pixels": 100,
+      "lowcol": 2.0654579322011033,
+      "era5o3": 2.0654579322011033,
+      "authors": 1.2469431589099462
+     }
+    },
+    "ftsspec_901218_4_8446": {
+     "telluric": {
+      "pixels": 757,
+      "lowcol": 1.3865989275374662,
+      "era5o3": 1.3865989275374662,
+      "authors": 1.0813975401598035
+     },
+     "deep": {
+      "pixels": 64,
+      "lowcol": 3.2484050059907634,
+      "era5o3": 3.2484050059907634,
+      "authors": 1.1697949138215586
+     }
+    },
+    "ftsspec_901218_4_8476": {
+     "telluric": {
+      "pixels": 636,
+      "lowcol": 0.7198178727791218,
+      "era5o3": 0.7198178727791218,
+      "authors": 1.0458006934296902
+     },
+     "deep": {
+      "pixels": 59,
+      "lowcol": 1.0963889603790749,
+      "era5o3": 1.0963889603790749,
+      "authors": 1.0886282100170352
+     }
+    },
+    "ftsspec_901218_4_8506": {
+     "telluric": {
+      "pixels": 985,
+      "lowcol": 1.2761913884210834,
+      "era5o3": 1.2761913884210834,
+      "authors": 1.4211876560321248
+     },
+     "deep": {
+      "pixels": 118,
+      "lowcol": 2.789567655648997,
+      "era5o3": 2.789567655648997,
+      "authors": 1.4680016930546902
+     }
+    },
+    "ftsspec_901218_4_8536": {
+     "telluric": {
+      "pixels": 982,
+      "lowcol": 1.059860209969597,
+      "era5o3": 1.059860209969597,
+      "authors": 1.2842603849666072
+     },
+     "deep": {
+      "pixels": 86,
+      "lowcol": 2.353831784213132,
+      "era5o3": 2.353831784213132,
+      "authors": 1.464057755529474
+     }
+    },
+    "ftsspec_901218_4_8566": {
+     "telluric": {
+      "pixels": 1152,
+      "lowcol": 1.83951761201974,
+      "era5o3": 1.83951761201974,
+      "authors": 2.281419617096101
+     },
+     "deep": {
+      "pixels": 143,
+      "lowcol": 2.29838974870189,
+      "era5o3": 2.29838974870189,
+      "authors": 2.0464053282880768
+     }
+    },
+    "ftsspec_901218_4_8596": {
+     "telluric": {
+      "pixels": 1142,
+      "lowcol": 1.6028091506486133,
+      "era5o3": 1.6028091506486133,
+      "authors": 3.548766822969682
+     },
+     "deep": {
+      "pixels": 109,
+      "lowcol": 3.2677397414791503,
+      "era5o3": 3.2677397414791503,
+      "authors": 3.350837108653714
+     }
+    },
+    "ftsspec_901218_4_8626": {
+     "telluric": {
+      "pixels": 1610,
+      "lowcol": 1.0756352381009007,
+      "era5o3": 1.0756352381009007,
+      "authors": 2.285708120006135
+     },
+     "deep": {
+      "pixels": 211,
+      "lowcol": 1.9759927593169628,
+      "era5o3": 1.9759927593169628,
+      "authors": 2.212224763061433
+     }
+    },
+    "ftsspec_901218_4_8656": {
+     "telluric": {
+      "pixels": 1577,
+      "lowcol": 1.694382995160066,
+      "era5o3": 1.694382995160066,
+      "authors": 2.3177901233536398
+     },
+     "deep": {
+      "pixels": 272,
+      "lowcol": 2.149198203929617,
+      "era5o3": 2.149198203929617,
+      "authors": 2.0508145588542335
+     }
+    },
+    "ftsspec_901218_4_8686": {
+     "telluric": {
+      "pixels": 1343,
+      "lowcol": 1.6876895152898794,
+      "era5o3": 1.6876895152898794,
+      "authors": 3.4560039001404834
+     },
+     "deep": {
+      "pixels": 228,
+      "lowcol": 2.621056385134564,
+      "era5o3": 2.621056385134564,
+      "authors": 3.105430254192913
+     }
+    },
+    "ftsspec_901218_4_8776": {
+     "telluric": {
+      "pixels": 1534,
+      "lowcol": 1.4905321216584377,
+      "era5o3": 1.4905321216584377,
+      "authors": 4.13110815990719
+     },
+     "deep": {
+      "pixels": 238,
+      "lowcol": 2.394683506370775,
+      "era5o3": 2.394683506370775,
+      "authors": 3.649536264398346
+     }
+    },
+    "ftsspec_901218_4_8836": {
+     "telluric": {
+      "pixels": 1200,
+      "lowcol": 2.214031432520885,
+      "era5o3": 2.214031432520885,
+      "authors": 7.591700388559358
+     },
+     "deep": {
+      "pixels": 424,
+      "lowcol": 2.7391968017685815,
+      "era5o3": 2.7391968017685815,
+      "authors": 9.295484770535353
+     }
+    },
+    "ftsspec_901218_4_8956": {
+     "telluric": {
+      "pixels": 1195,
+      "lowcol": 2.4284704607813556,
+      "era5o3": 2.4284704607813556,
+      "authors": 5.353434740265772
+     },
+     "deep": {
+      "pixels": 221,
+      "lowcol": 3.090590391715929,
+      "era5o3": 3.090590391715929,
+      "authors": 6.529185490267161
+     }
+    },
+    "ftsspec_901218_4_8986": {
+     "telluric": {
+      "pixels": 606,
+      "lowcol": 2.7294715146364257,
+      "era5o3": 2.7294715146364257,
+      "authors": 3.572230064671263
+     },
+     "deep": {
+      "pixels": 61,
+      "lowcol": 5.181295715265978,
+      "era5o3": 5.181295715265978,
+      "authors": 4.697425313731266
+     }
+    }
+   }
+  },
+  "ftsspec_901218_5": {
+   "method": "niratl ships the authors' own corrected solar spectrum (Wallace, Hinkle & Livingston 1993). Ours minus theirs mixes both corrections' errors, so instead each is scored on its own, the same way: at pixels where the model transmission is below 0.97 and the solar model is flat (above 0.995 of its continuum), the rms of the corrected spectrum about a running mean of nearby pixels with neither solar nor telluric absorption. A perfect correction leaves noise there. The first and last 50 pixels are not scored: an edge pixel is inside the neighbouring page too (pages overlap by 5 cm-1), and a fit that leaves edges out should not be judged on them. Nor are pixels below a transmission of 0.15, which the corrected products blank: dividing by a saturated core turns a percent of model error into a spike that can outweigh the rest of a window. Two bins: every telluric pixel (T < 0.97) and the deep ones (T < 0.7).",
+   "settings": {
+    "stem": "ftsspec_901218_5",
+    "authors": "photatl",
+    "relative_transmission": true
+   },
+   "runs": {
+    "lowcol": "data/corrected/solar",
+    "era5o3": "data/corrected/solar/refit_o3_1990"
+   },
+   "summary": {
+    "telluric": {
+     "pages": 123,
+     "median_percent": {
+      "lowcol": 0.7068806274955174,
+      "era5o3": 0.7068806274955174,
+      "authors": 0.7855789983579697
+     },
+     "pages_flatter_than_lowcol": {
+      "era5o3": 10,
+      "authors": 45
+     },
+     "pages_at_or_below_authors": {
+      "lowcol": 78,
+      "era5o3": 79
+     },
+     "pages_worse_than_authors_by_0p2": {
+      "lowcol": 23,
+      "era5o3": 23
+     }
+    },
+    "deep": {
+     "pages": 85,
+     "median_percent": {
+      "lowcol": 1.3092002269851644,
+      "era5o3": 1.3092002269851644,
+      "authors": 1.2606493363622338
+     },
+     "pages_flatter_than_lowcol": {
+      "era5o3": 9,
+      "authors": 36
+     },
+     "pages_at_or_below_authors": {
+      "lowcol": 49,
+      "era5o3": 49
+     },
+     "pages_worse_than_authors_by_0p2": {
+      "lowcol": 25,
+      "era5o3": 24
+     }
+    }
+   },
+   "pages": {
+    "ftsspec_901218_5_1906": {
+     "telluric": {
+      "pixels": 597,
+      "lowcol": 1.4645289259820151,
+      "era5o3": 1.4645289259820151,
+      "authors": 2.0361062505331704
+     },
+     "deep": {
+      "pixels": 246,
+      "lowcol": 1.791187299112984,
+      "era5o3": 1.791187299112984,
+      "authors": 2.9023250618851177
+     }
+    },
+    "ftsspec_901218_5_1966": {
+     "telluric": {
+      "pixels": 1100,
+      "lowcol": 1.1460570724416685,
+      "era5o3": 1.1478583915094196,
+      "authors": 2.5739174445597612
+     },
+     "deep": {
+      "pixels": 199,
+      "lowcol": 2.2680565540578597,
+      "era5o3": 2.272491274541354,
+      "authors": 4.01096650383072
+     }
+    },
+    "ftsspec_901218_5_1996": {
+     "telluric": {
+      "pixels": 1153,
+      "lowcol": 0.9445271374454802,
+      "era5o3": 0.9401153478538643,
+      "authors": 2.1894216945694245
+     },
+     "deep": {
+      "pixels": 123,
+      "lowcol": 1.5297864925544313,
+      "era5o3": 1.524080986684313,
+      "authors": 2.6429266418616044
+     }
+    },
+    "ftsspec_901218_5_2416": {
+     "telluric": {
+      "pixels": 611,
+      "lowcol": 1.055641727259366,
+      "era5o3": 1.055641727259366,
+      "authors": 1.3470753277424736
+     },
+     "deep": {
+      "pixels": 6,
+      "lowcol": 2.5314649349243394,
+      "era5o3": 2.5314649349243394,
+      "authors": 4.440041352535576
+     }
+    },
+    "ftsspec_901218_5_2446": {
+     "telluric": {
+      "pixels": 657,
+      "lowcol": 0.5745067477020098,
+      "era5o3": 0.5745067477020098,
+      "authors": 0.8805129369955935
+     }
+    },
+    "ftsspec_901218_5_2476": {
+     "telluric": {
+      "pixels": 473,
+      "lowcol": 0.7068806274955174,
+      "era5o3": 0.7068806274955174,
+      "authors": 0.7715338076766314
+     }
+    },
+    "ftsspec_901218_5_2506": {
+     "telluric": {
+      "pixels": 469,
+      "lowcol": 0.7850748410644912,
+      "era5o3": 0.7850748410644912,
+      "authors": 0.8009417313085292
+     }
+    },
+    "ftsspec_901218_5_2536": {
+     "telluric": {
+      "pixels": 950,
+      "lowcol": 0.6392243413967014,
+      "era5o3": 0.6392243413967014,
+      "authors": 0.8756572171719783
+     }
+    },
+    "ftsspec_901218_5_2566": {
+     "telluric": {
+      "pixels": 820,
+      "lowcol": 0.5578600177920432,
+      "era5o3": 0.5578600177920432,
+      "authors": 0.9210622404556174
+     }
+    },
+    "ftsspec_901218_5_2596": {
+     "telluric": {
+      "pixels": 1079,
+      "lowcol": 0.4829045291235439,
+      "era5o3": 0.4829045291235439,
+      "authors": 0.8091177909731483
+     }
+    },
+    "ftsspec_901218_5_2626": {
+     "telluric": {
+      "pixels": 804,
+      "lowcol": 0.4401435082127479,
+      "era5o3": 0.4401435082127479,
+      "authors": 0.7000235958270384
+     },
+     "deep": {
+      "pixels": 14,
+      "lowcol": 0.6645272469500091,
+      "era5o3": 0.6645272469500091,
+      "authors": 1.3595140474873588
+     }
+    },
+    "ftsspec_901218_5_2656": {
+     "telluric": {
+      "pixels": 562,
+      "lowcol": 0.5301994010616414,
+      "era5o3": 0.5301994010616414,
+      "authors": 0.6674579387409763
+     },
+     "deep": {
+      "pixels": 9,
+      "lowcol": 0.3386378315082984,
+      "era5o3": 0.3386378315082984,
+      "authors": 1.11192808711412
+     }
+    },
+    "ftsspec_901218_5_2686": {
+     "telluric": {
+      "pixels": 595,
+      "lowcol": 0.6991059939166201,
+      "era5o3": 0.6991059939166201,
+      "authors": 0.7684243521248226
+     },
+     "deep": {
+      "pixels": 5,
+      "lowcol": 0.998270996519493,
+      "era5o3": 0.998270996519493,
+      "authors": 0.9931049047284181
+     }
+    },
+    "ftsspec_901218_5_2716": {
+     "telluric": {
+      "pixels": 913,
+      "lowcol": 0.6262373205702382,
+      "era5o3": 0.6263431740821809,
+      "authors": 1.4536153924312165
+     },
+     "deep": {
+      "pixels": 22,
+      "lowcol": 0.7223589514877011,
+      "era5o3": 0.7203281440368745,
+      "authors": 2.908771689438086
+     }
+    },
+    "ftsspec_901218_5_2746": {
+     "telluric": {
+      "pixels": 1130,
+      "lowcol": 0.5841575003230537,
+      "era5o3": 0.5616249488501945,
+      "authors": 0.6689862144471483
+     },
+     "deep": {
+      "pixels": 9,
+      "lowcol": 0.5314359764187199,
+      "era5o3": 0.5459297550677737,
+      "authors": 1.3644506625270532
+     }
+    },
+    "ftsspec_901218_5_2776": {
+     "telluric": {
+      "pixels": 1763,
+      "lowcol": 0.8066614321986816,
+      "era5o3": 0.7675654735423214,
+      "authors": 0.9255361303606078
+     },
+     "deep": {
+      "pixels": 19,
+      "lowcol": 1.185630819455356,
+      "era5o3": 1.1793355973672834,
+      "authors": 1.5406212928449725
+     }
+    },
+    "ftsspec_901218_5_2806": {
+     "telluric": {
+      "pixels": 1458,
+      "lowcol": 1.612003289175002,
+      "era5o3": 1.6120036424313837,
+      "authors": 0.7860057911656153
+     },
+     "deep": {
+      "pixels": 7,
+      "lowcol": 1.0239487267577496,
+      "era5o3": 1.0239904962372,
+      "authors": 0.6739433725768531
+     }
+    },
+    "ftsspec_901218_5_2836": {
+     "telluric": {
+      "pixels": 1015,
+      "lowcol": 1.5621743736329028,
+      "era5o3": 1.5621743736329028,
+      "authors": 0.6339244713822147
+     }
+    },
+    "ftsspec_901218_5_2866": {
+     "telluric": {
+      "pixels": 1470,
+      "lowcol": 1.2613415970490447,
+      "era5o3": 1.2613415970490447,
+      "authors": 0.4795385296968762
+     },
+     "deep": {
+      "pixels": 18,
+      "lowcol": 3.7885975892657067,
+      "era5o3": 3.7885975892657067,
+      "authors": 1.0305260706917416
+     }
+    },
+    "ftsspec_901218_5_2896": {
+     "telluric": {
+      "pixels": 1170,
+      "lowcol": 1.0217793356860996,
+      "era5o3": 1.0217793356860996,
+      "authors": 0.6070674570011404
+     },
+     "deep": {
+      "pixels": 10,
+      "lowcol": 1.359510526465033,
+      "era5o3": 1.359510526465033,
+      "authors": 0.9336475558140982
+     }
+    },
+    "ftsspec_901218_5_2926": {
+     "telluric": {
+      "pixels": 1217,
+      "lowcol": 0.9033537319082241,
+      "era5o3": 0.9033537319082241,
+      "authors": 2.2584386033590813
+     },
+     "deep": {
+      "pixels": 27,
+      "lowcol": 2.085564403558935,
+      "era5o3": 2.085564403558935,
+      "authors": 1.8773541194116803
+     }
+    },
+    "ftsspec_901218_5_2986": {
+     "telluric": {
+      "pixels": 871,
+      "lowcol": 0.9778952897075461,
+      "era5o3": 0.9661682136904459,
+      "authors": 0.672052656376258
+     },
+     "deep": {
+      "pixels": 93,
+      "lowcol": 1.3187010399293904,
+      "era5o3": 1.3197233992830102,
+      "authors": 1.1084354991123728
+     }
+    },
+    "ftsspec_901218_5_3016": {
+     "telluric": {
+      "pixels": 825,
+      "lowcol": 1.1394575223396066,
+      "era5o3": 0.9996341829894358,
+      "authors": 1.1210311378817899
+     },
+     "deep": {
+      "pixels": 175,
+      "lowcol": 1.5221740234360075,
+      "era5o3": 1.4337657704442264,
+      "authors": 1.320288832074672
+     }
+    },
+    "ftsspec_901218_5_3076": {
+     "telluric": {
+      "pixels": 700,
+      "lowcol": 0.9927589745448311,
+      "era5o3": 0.9877364458970839,
+      "authors": 2.7790241493669083
+     },
+     "deep": {
+      "pixels": 117,
+      "lowcol": 1.2522965415379261,
+      "era5o3": 1.246662772448736,
+      "authors": 3.493811801419454
+     }
+    },
+    "ftsspec_901218_5_3106": {
+     "telluric": {
+      "pixels": 737,
+      "lowcol": 1.021035752033862,
+      "era5o3": 1.0211296509483425,
+      "authors": 0.7864556521014209
+     },
+     "deep": {
+      "pixels": 222,
+      "lowcol": 0.9854630363453031,
+      "era5o3": 0.9854875591102008,
+      "authors": 0.8674786116974446
+     }
+    },
+    "ftsspec_901218_5_3136": {
+     "telluric": {
+      "pixels": 1672,
+      "lowcol": 1.7982474144595022,
+      "era5o3": 1.797444460369196,
+      "authors": 1.9930501091256017
+     },
+     "deep": {
+      "pixels": 104,
+      "lowcol": 5.5056483925350985,
+      "era5o3": 5.502375136296185,
+      "authors": 2.250854893642903
+     }
+    },
+    "ftsspec_901218_5_3166": {
+     "telluric": {
+      "pixels": 1638,
+      "lowcol": 1.094812168906553,
+      "era5o3": 1.0937966327793534,
+      "authors": 2.1722705087084253
+     },
+     "deep": {
+      "pixels": 213,
+      "lowcol": 1.3352110345980823,
+      "era5o3": 1.3348238391384684,
+      "authors": 3.1086477795073284
+     }
+    },
+    "ftsspec_901218_5_3196": {
+     "telluric": {
+      "pixels": 1348,
+      "lowcol": 0.8482083815801783,
+      "era5o3": 0.8524560818938477,
+      "authors": 0.8439324020489469
+     },
+     "deep": {
+      "pixels": 328,
+      "lowcol": 1.1725484483603956,
+      "era5o3": 1.1747955177251206,
+      "authors": 0.9199339046565702
+     }
+    },
+    "ftsspec_901218_5_3226": {
+     "telluric": {
+      "pixels": 1392,
+      "lowcol": 0.7422031115983609,
+      "era5o3": 0.7422031115983609,
+      "authors": 1.8439200827809648
+     },
+     "deep": {
+      "pixels": 435,
+      "lowcol": 1.0919133838657173,
+      "era5o3": 1.0919133838657173,
+      "authors": 2.303110630674651
+     }
+    },
+    "ftsspec_901218_5_3256": {
+     "telluric": {
+      "pixels": 1094,
+      "lowcol": 0.5866164330143976,
+      "era5o3": 0.5866164330143976,
+      "authors": 0.843984799532486
+     },
+     "deep": {
+      "pixels": 336,
+      "lowcol": 0.7195578868701771,
+      "era5o3": 0.7195578868701771,
+      "authors": 1.2606493363622338
+     }
+    },
+    "ftsspec_901218_5_3286": {
+     "telluric": {
+      "pixels": 719,
+      "lowcol": 0.4138953855758216,
+      "era5o3": 0.4138953855758216,
+      "authors": 1.2273093691361627
+     },
+     "deep": {
+      "pixels": 126,
+      "lowcol": 0.7837807899757854,
+      "era5o3": 0.7837807899757854,
+      "authors": 2.0728743132703267
+     }
+    },
+    "ftsspec_901218_5_3406": {
+     "telluric": {
+      "pixels": 1491,
+      "lowcol": 0.615385432831775,
+      "era5o3": 0.615385432831775,
+      "authors": 1.0979651459578161
+     },
+     "deep": {
+      "pixels": 332,
+      "lowcol": 0.8505368800553097,
+      "era5o3": 0.8505368800553097,
+      "authors": 1.4606464228400995
+     }
+    },
+    "ftsspec_901218_5_3976": {
+     "telluric": {
+      "pixels": 336,
+      "lowcol": 0.7471913175552379,
+      "era5o3": 0.7370647603896974,
+      "authors": 0.7855789983579697
+     },
+     "deep": {
+      "pixels": 20,
+      "lowcol": 1.4976226276268045,
+      "era5o3": 1.4690459271788978,
+      "authors": 1.7316582206513937
+     }
+    },
+    "ftsspec_901218_5_4036": {
+     "telluric": {
+      "pixels": 1548,
+      "lowcol": 0.62600282105697,
+      "era5o3": 0.6259681254540533,
+      "authors": 0.4756468840980313
+     },
+     "deep": {
+      "pixels": 81,
+      "lowcol": 1.3671097142811315,
+      "era5o3": 1.3669338162175568,
+      "authors": 1.2090176581857983
+     }
+    },
+    "ftsspec_901218_5_4096": {
+     "telluric": {
+      "pixels": 1037,
+      "lowcol": 0.7847105280815568,
+      "era5o3": 0.7847105280815568,
+      "authors": 0.5415136183032915
+     },
+     "deep": {
+      "pixels": 59,
+      "lowcol": 0.8083247895619287,
+      "era5o3": 0.8083247895619287,
+      "authors": 1.3453439986173736
+     }
+    },
+    "ftsspec_901218_5_4126": {
+     "telluric": {
+      "pixels": 1103,
+      "lowcol": 0.9493336732196209,
+      "era5o3": 0.9493336732196209,
+      "authors": 0.6081164913999931
+     },
+     "deep": {
+      "pixels": 97,
+      "lowcol": 1.7931011025609238,
+      "era5o3": 1.7931011025609238,
+      "authors": 1.3496545152451005
+     }
+    },
+    "ftsspec_901218_5_4156": {
+     "telluric": {
+      "pixels": 1091,
+      "lowcol": 0.9238382688129775,
+      "era5o3": 0.9238382688129775,
+      "authors": 0.5953216861061367
+     },
+     "deep": {
+      "pixels": 54,
+      "lowcol": 1.5293616933068381,
+      "era5o3": 1.5293616933068381,
+      "authors": 1.0818530775946393
+     }
+    },
+    "ftsspec_901218_5_4186": {
+     "telluric": {
+      "pixels": 1108,
+      "lowcol": 0.508655220223037,
+      "era5o3": 0.508655220223037,
+      "authors": 0.7161482825413847
+     },
+     "deep": {
+      "pixels": 12,
+      "lowcol": 0.9487849246932208,
+      "era5o3": 0.9487849246932208,
+      "authors": 2.2472908973242776
+     }
+    },
+    "ftsspec_901218_5_4216": {
+     "telluric": {
+      "pixels": 889,
+      "lowcol": 0.5773805971067801,
+      "era5o3": 0.5773805971067801,
+      "authors": 0.38411451075530617
+     },
+     "deep": {
+      "pixels": 20,
+      "lowcol": 0.7226168832143762,
+      "era5o3": 0.7226168832143762,
+      "authors": 0.935605971192188
+     }
+    },
+    "ftsspec_901218_5_4246": {
+     "telluric": {
+      "pixels": 1401,
+      "lowcol": 0.6378940154929175,
+      "era5o3": 0.6378940154929175,
+      "authors": 0.4607820361177629
+     },
+     "deep": {
+      "pixels": 18,
+      "lowcol": 0.8778336501514356,
+      "era5o3": 0.8778336501514356,
+      "authors": 0.983296935299232
+     }
+    },
+    "ftsspec_901218_5_4276": {
+     "telluric": {
+      "pixels": 932,
+      "lowcol": 0.4557925965402612,
+      "era5o3": 0.4557925965402612,
+      "authors": 0.474329964374597
+     },
+     "deep": {
+      "pixels": 6,
+      "lowcol": 1.007887437770845,
+      "era5o3": 1.007887437770845,
+      "authors": 1.1832755803278403
+     }
+    },
+    "ftsspec_901218_5_4306": {
+     "telluric": {
+      "pixels": 1008,
+      "lowcol": 0.5514558659417502,
+      "era5o3": 0.5514558659417502,
+      "authors": 0.6236745722605239
+     },
+     "deep": {
+      "pixels": 6,
+      "lowcol": 0.45638120809276,
+      "era5o3": 0.45638120809276,
+      "authors": 1.0472138620992695
+     }
+    },
+    "ftsspec_901218_5_4336": {
+     "telluric": {
+      "pixels": 1160,
+      "lowcol": 0.9551869489080871,
+      "era5o3": 0.9551869489080871,
+      "authors": 0.5466967413311608
+     }
+    },
+    "ftsspec_901218_5_4366": {
+     "telluric": {
+      "pixels": 1044,
+      "lowcol": 1.0308247108961872,
+      "era5o3": 1.0308247108961872,
+      "authors": 0.39362187517572034
+     },
+     "deep": {
+      "pixels": 6,
+      "lowcol": 2.886109371573121,
+      "era5o3": 2.886109371573121,
+      "authors": 0.7289095037702387
+     }
+    },
+    "ftsspec_901218_5_4396": {
+     "telluric": {
+      "pixels": 1285,
+      "lowcol": 0.7152924363605085,
+      "era5o3": 0.7152924363605085,
+      "authors": 0.3948553459053085
+     },
+     "deep": {
+      "pixels": 11,
+      "lowcol": 1.9010283068993785,
+      "era5o3": 1.9010283068993785,
+      "authors": 0.6995046523690416
+     }
+    },
+    "ftsspec_901218_5_4426": {
+     "telluric": {
+      "pixels": 1257,
+      "lowcol": 0.6657472229908704,
+      "era5o3": 0.6657472229908704,
+      "authors": 0.41936153451003905
+     },
+     "deep": {
+      "pixels": 7,
+      "lowcol": 1.4733378790076632,
+      "era5o3": 1.4733378790076632,
+      "authors": 0.45454866723132603
+     }
+    },
+    "ftsspec_901218_5_4456": {
+     "telluric": {
+      "pixels": 896,
+      "lowcol": 0.6870948886790726,
+      "era5o3": 0.6870948886790726,
+      "authors": 0.44278328530314626
+     }
+    },
+    "ftsspec_901218_5_4486": {
+     "telluric": {
+      "pixels": 453,
+      "lowcol": 0.49305740140042525,
+      "era5o3": 0.49305740140042525,
+      "authors": 0.28775887977649844
+     }
+    },
+    "ftsspec_901218_5_4516": {
+     "telluric": {
+      "pixels": 828,
+      "lowcol": 0.7117461267762623,
+      "era5o3": 0.7117461267762623,
+      "authors": 0.651095445093957
+     },
+     "deep": {
+      "pixels": 7,
+      "lowcol": 1.465478405143919,
+      "era5o3": 1.465478405143919,
+      "authors": 1.0145186899163214
+     }
+    },
+    "ftsspec_901218_5_4546": {
+     "telluric": {
+      "pixels": 475,
+      "lowcol": 0.34960086756179676,
+      "era5o3": 0.34960086756179676,
+      "authors": 0.36984677469145033
+     }
+    },
+    "ftsspec_901218_5_4576": {
+     "telluric": {
+      "pixels": 246,
+      "lowcol": 0.41298566451969015,
+      "era5o3": 0.41298566451969015,
+      "authors": 0.577204660985826
+     }
+    },
+    "ftsspec_901218_5_4636": {
+     "telluric": {
+      "pixels": 308,
+      "lowcol": 0.3577101371339249,
+      "era5o3": 0.3577101371339249,
+      "authors": 0.6529957677892866
+     }
+    },
+    "ftsspec_901218_5_4696": {
+     "telluric": {
+      "pixels": 256,
+      "lowcol": 0.4764498928905402,
+      "era5o3": 0.4764498928905402,
+      "authors": 0.43616404391533325
+     },
+     "deep": {
+      "pixels": 5,
+      "lowcol": 0.5347526665900161,
+      "era5o3": 0.5347526665900161,
+      "authors": 0.8573119306767485
+     }
+    },
+    "ftsspec_901218_5_4726": {
+     "telluric": {
+      "pixels": 282,
+      "lowcol": 0.3456906949145124,
+      "era5o3": 0.3456906949145124,
+      "authors": 0.34590065904474737
+     }
+    },
+    "ftsspec_901218_5_4756": {
+     "telluric": {
+      "pixels": 811,
+      "lowcol": 0.2639539370158205,
+      "era5o3": 0.2639539370158205,
+      "authors": 0.3092008130439947
+     },
+     "deep": {
+      "pixels": 8,
+      "lowcol": 0.36551313916031153,
+      "era5o3": 0.36551313916031153,
+      "authors": 1.1827610620569415
+     }
+    },
+    "ftsspec_901218_5_4786": {
+     "telluric": {
+      "pixels": 1417,
+      "lowcol": 0.7250525589991852,
+      "era5o3": 0.7250525589991852,
+      "authors": 0.7261079312486998
+     },
+     "deep": {
+      "pixels": 59,
+      "lowcol": 0.8111712489955616,
+      "era5o3": 0.8111712489955616,
+      "authors": 1.095896971023181
+     }
+    },
+    "ftsspec_901218_5_4816": {
+     "telluric": {
+      "pixels": 1469,
+      "lowcol": 0.36272589182740494,
+      "era5o3": 0.36272589182740494,
+      "authors": 0.4290934438021551
+     },
+     "deep": {
+      "pixels": 136,
+      "lowcol": 0.5095738310193705,
+      "era5o3": 0.5095738310193705,
+      "authors": 0.607508303329156
+     }
+    },
+    "ftsspec_901218_5_4876": {
+     "telluric": {
+      "pixels": 1482,
+      "lowcol": 0.5072429271060336,
+      "era5o3": 0.5072429271060336,
+      "authors": 0.5720347055446647
+     },
+     "deep": {
+      "pixels": 101,
+      "lowcol": 1.2341866932162877,
+      "era5o3": 1.2341866932162877,
+      "authors": 0.9844429303052259
+     }
+    },
+    "ftsspec_901218_5_4906": {
+     "telluric": {
+      "pixels": 1582,
+      "lowcol": 0.4699648526709058,
+      "era5o3": 0.4699648526709058,
+      "authors": 0.5505767529366663
+     },
+     "deep": {
+      "pixels": 93,
+      "lowcol": 1.0096146582681762,
+      "era5o3": 1.0096146582681762,
+      "authors": 1.0590752291941052
+     }
+    },
+    "ftsspec_901218_5_4996": {
+     "telluric": {
+      "pixels": 944,
+      "lowcol": 0.7560427323367495,
+      "era5o3": 0.7560427323367495,
+      "authors": 0.5675260093682739
+     },
+     "deep": {
+      "pixels": 176,
+      "lowcol": 0.7406830570083887,
+      "era5o3": 0.7406830570083887,
+      "authors": 0.6293335147207324
+     }
+    },
+    "ftsspec_901218_5_5026": {
+     "telluric": {
+      "pixels": 922,
+      "lowcol": 0.9424220417593774,
+      "era5o3": 0.9424220417593774,
+      "authors": 0.562314156475576
+     },
+     "deep": {
+      "pixels": 48,
+      "lowcol": 1.5744118557870364,
+      "era5o3": 1.5744118557870364,
+      "authors": 1.2560694420383316
+     }
+    },
+    "ftsspec_901218_5_5056": {
+     "telluric": {
+      "pixels": 1404,
+      "lowcol": 0.6589776752704583,
+      "era5o3": 0.6589776752704583,
+      "authors": 0.5595575953868939
+     },
+     "deep": {
+      "pixels": 232,
+      "lowcol": 0.7698561220970785,
+      "era5o3": 0.7698561220970785,
+      "authors": 0.6794757942584528
+     }
+    },
+    "ftsspec_901218_5_5566": {
+     "telluric": {
+      "pixels": 957,
+      "lowcol": 1.556243113972122,
+      "era5o3": 1.556243113972122,
+      "authors": 1.2528442918174232
+     },
+     "deep": {
+      "pixels": 90,
+      "lowcol": 3.074636509473377,
+      "era5o3": 3.074636509473377,
+      "authors": 1.88271170561529
+     }
+    },
+    "ftsspec_901218_5_5596": {
+     "telluric": {
+      "pixels": 667,
+      "lowcol": 0.9819814909301832,
+      "era5o3": 0.9819814909301832,
+      "authors": 1.0310224122487799
+     },
+     "deep": {
+      "pixels": 81,
+      "lowcol": 1.5682275033554385,
+      "era5o3": 1.5682275033554385,
+      "authors": 1.4448973523831328
+     }
+    },
+    "ftsspec_901218_5_5626": {
+     "telluric": {
+      "pixels": 411,
+      "lowcol": 0.8842855524279714,
+      "era5o3": 0.8842855524279714,
+      "authors": 0.7751904925838357
+     },
+     "deep": {
+      "pixels": 8,
+      "lowcol": 1.5619016497781002,
+      "era5o3": 1.5619016497781002,
+      "authors": 1.1240631091053794
+     }
+    },
+    "ftsspec_901218_5_5656": {
+     "telluric": {
+      "pixels": 359,
+      "lowcol": 1.830026915883286,
+      "era5o3": 1.830026915883286,
+      "authors": 1.8345299759345488
+     },
+     "deep": {
+      "pixels": 11,
+      "lowcol": 1.6404378203770367,
+      "era5o3": 1.6404378203770367,
+      "authors": 0.6879862361151359
+     }
+    },
+    "ftsspec_901218_5_5686": {
+     "telluric": {
+      "pixels": 163,
+      "lowcol": 1.5347720020643627,
+      "era5o3": 1.5347720020643627,
+      "authors": 1.6585720355964995
+     },
+     "deep": {
+      "pixels": 6,
+      "lowcol": 0.38024405844715337,
+      "era5o3": 0.38024405844715337,
+      "authors": 1.3596915613748923
+     }
+    },
+    "ftsspec_901218_5_5716": {
+     "telluric": {
+      "pixels": 60,
+      "lowcol": 0.3627786189113831,
+      "era5o3": 0.3627786189113831,
+      "authors": 0.9051409393994915
+     }
+    },
+    "ftsspec_901218_5_5776": {
+     "telluric": {
+      "pixels": 116,
+      "lowcol": 0.4728136311357099,
+      "era5o3": 0.4728136311357099,
+      "authors": 0.3680532839124499
+     }
+    },
+    "ftsspec_901218_5_5806": {
+     "telluric": {
+      "pixels": 240,
+      "lowcol": 0.4844907120525124,
+      "era5o3": 0.4844907120525124,
+      "authors": 0.5008267839081056
+     }
+    },
+    "ftsspec_901218_5_5836": {
+     "telluric": {
+      "pixels": 411,
+      "lowcol": 0.5091300084736471,
+      "era5o3": 0.5091300084736471,
+      "authors": 0.6693313861762281
+     }
+    },
+    "ftsspec_901218_5_5866": {
+     "telluric": {
+      "pixels": 178,
+      "lowcol": 0.6444250324091336,
+      "era5o3": 0.6444250324091336,
+      "authors": 0.4776403480590805
+     }
+    },
+    "ftsspec_901218_5_5896": {
+     "telluric": {
+      "pixels": 140,
+      "lowcol": 0.544491452045462,
+      "era5o3": 0.544491452045462,
+      "authors": 0.33856253571995837
+     }
+    },
+    "ftsspec_901218_5_5986": {
+     "telluric": {
+      "pixels": 129,
+      "lowcol": 0.5518933000142645,
+      "era5o3": 0.5518933000142645,
+      "authors": 0.4155084681537063
+     }
+    },
+    "ftsspec_901218_5_6016": {
+     "telluric": {
+      "pixels": 41,
+      "lowcol": 0.5454621444138014,
+      "era5o3": 0.5454621444138014,
+      "authors": 0.5249479126633183
+     }
+    },
+    "ftsspec_901218_5_6046": {
+     "telluric": {
+      "pixels": 73,
+      "lowcol": 0.572741112753379,
+      "era5o3": 0.572741112753379,
+      "authors": 0.20807398897117563
+     }
+    },
+    "ftsspec_901218_5_6106": {
+     "telluric": {
+      "pixels": 32,
+      "lowcol": 1.0720958196230381,
+      "era5o3": 1.0720958196230381,
+      "authors": 0.890888954249919
+     }
+    },
+    "ftsspec_901218_5_6136": {
+     "telluric": {
+      "pixels": 33,
+      "lowcol": 0.8509573725534912,
+      "era5o3": 0.8509573725534912,
+      "authors": 0.6859227271310133
+     }
+    },
+    "ftsspec_901218_5_6856": {
+     "telluric": {
+      "pixels": 927,
+      "lowcol": 1.051345759788284,
+      "era5o3": 1.051345759788284,
+      "authors": 13.314576131556475
+     },
+     "deep": {
+      "pixels": 118,
+      "lowcol": 1.3170871680418461,
+      "era5o3": 1.3170871680418461,
+      "authors": 15.552058797868087
+     }
+    },
+    "ftsspec_901218_5_7426": {
+     "telluric": {
+      "pixels": 1501,
+      "lowcol": 0.9876110388112905,
+      "era5o3": 0.9876110388112905,
+      "authors": 1.4907610932276312
+     },
+     "deep": {
+      "pixels": 236,
+      "lowcol": 1.7021612774979453,
+      "era5o3": 1.7021612774979453,
+      "authors": 2.276560606445512
+     }
+    },
+    "ftsspec_901218_5_7456": {
+     "telluric": {
+      "pixels": 1054,
+      "lowcol": 0.4596074240629192,
+      "era5o3": 0.4596074240629192,
+      "authors": 1.1225301451434537
+     },
+     "deep": {
+      "pixels": 24,
+      "lowcol": 0.777697184835949,
+      "era5o3": 0.777697184835949,
+      "authors": 1.712101363695283
+     }
+    },
+    "ftsspec_901218_5_7486": {
+     "telluric": {
+      "pixels": 1319,
+      "lowcol": 0.5525287473752803,
+      "era5o3": 0.5525287473752803,
+      "authors": 1.1159603788649657
+     },
+     "deep": {
+      "pixels": 42,
+      "lowcol": 1.0274880775623625,
+      "era5o3": 1.0274880775623625,
+      "authors": 1.4747996710715516
+     }
+    },
+    "ftsspec_901218_5_7516": {
+     "telluric": {
+      "pixels": 1065,
+      "lowcol": 0.45243828560481286,
+      "era5o3": 0.45243828560481286,
+      "authors": 0.6852512461969251
+     },
+     "deep": {
+      "pixels": 39,
+      "lowcol": 0.9552081676366352,
+      "era5o3": 0.9552081676366352,
+      "authors": 1.0485038702059537
+     }
+    },
+    "ftsspec_901218_5_7546": {
+     "telluric": {
+      "pixels": 986,
+      "lowcol": 0.473171059251661,
+      "era5o3": 0.473171059251661,
+      "authors": 1.0409216957857954
+     },
+     "deep": {
+      "pixels": 25,
+      "lowcol": 1.1077009810996539,
+      "era5o3": 1.1077009810996539,
+      "authors": 1.322453867510458
+     }
+    },
+    "ftsspec_901218_5_7576": {
+     "telluric": {
+      "pixels": 685,
+      "lowcol": 0.7408507067167452,
+      "era5o3": 0.7408507067167452,
+      "authors": 1.5521356787641893
+     },
+     "deep": {
+      "pixels": 25,
+      "lowcol": 1.1011952668886589,
+      "era5o3": 1.1011952668886589,
+      "authors": 1.523219769590536
+     }
+    },
+    "ftsspec_901218_5_7606": {
+     "telluric": {
+      "pixels": 713,
+      "lowcol": 0.5139586786801061,
+      "era5o3": 0.5139586786801061,
+      "authors": 0.8247063757446474
+     },
+     "deep": {
+      "pixels": 13,
+      "lowcol": 0.8139544837482046,
+      "era5o3": 0.8139544837482046,
+      "authors": 0.9288958089378383
+     }
+    },
+    "ftsspec_901218_5_7636": {
+     "telluric": {
+      "pixels": 396,
+      "lowcol": 0.648769025876568,
+      "era5o3": 0.648769025876568,
+      "authors": 0.66369206583747
+     },
+     "deep": {
+      "pixels": 5,
+      "lowcol": 0.5980151423148915,
+      "era5o3": 0.5980151423148915,
+      "authors": 0.6481107670821544
+     }
+    },
+    "ftsspec_901218_5_7666": {
+     "telluric": {
+      "pixels": 328,
+      "lowcol": 0.6099236871491268,
+      "era5o3": 0.6099236871491268,
+      "authors": 0.5205798103251498
+     },
+     "deep": {
+      "pixels": 13,
+      "lowcol": 0.993261137084013,
+      "era5o3": 0.993261137084013,
+      "authors": 0.847117946058464
+     }
+    },
+    "ftsspec_901218_5_7696": {
+     "telluric": {
+      "pixels": 272,
+      "lowcol": 0.4281311840363,
+      "era5o3": 0.4281311840363,
+      "authors": 0.4235898097991052
+     }
+    },
+    "ftsspec_901218_5_7726": {
+     "telluric": {
+      "pixels": 104,
+      "lowcol": 0.31337945241331594,
+      "era5o3": 0.31337945241331594,
+      "authors": 0.3027666621985308
+     }
+    },
+    "ftsspec_901218_5_7756": {
+     "telluric": {
+      "pixels": 55,
+      "lowcol": 0.24210665023058622,
+      "era5o3": 0.24210665023058622,
+      "authors": 0.2223865802439247
+     }
+    },
+    "ftsspec_901218_5_7846": {
+     "telluric": {
+      "pixels": 868,
+      "lowcol": 1.0364670717653057,
+      "era5o3": 1.0364670717653057,
+      "authors": 1.097204861769464
+     }
+    },
+    "ftsspec_901218_5_7876": {
+     "telluric": {
+      "pixels": 591,
+      "lowcol": 1.1635661330559277,
+      "era5o3": 1.1635661330559277,
+      "authors": 2.4086507158348125
+     }
+    },
+    "ftsspec_901218_5_7906": {
+     "telluric": {
+      "pixels": 684,
+      "lowcol": 0.5223146709927822,
+      "era5o3": 0.5223146709927822,
+      "authors": 0.6999940721972706
+     }
+    },
+    "ftsspec_901218_5_7936": {
+     "telluric": {
+      "pixels": 172,
+      "lowcol": 1.3130761124542383,
+      "era5o3": 1.3130761124542383,
+      "authors": 1.4287587978896308
+     }
+    },
+    "ftsspec_901218_5_7966": {
+     "telluric": {
+      "pixels": 65,
+      "lowcol": 0.5366881925737009,
+      "era5o3": 0.5366881925737009,
+      "authors": 1.091914202683848
+     }
+    },
+    "ftsspec_901218_5_8086": {
+     "telluric": {
+      "pixels": 53,
+      "lowcol": 0.6486411249489397,
+      "era5o3": 0.6486411249489397,
+      "authors": 0.41264796603318876
+     }
+    },
+    "ftsspec_901218_5_8116": {
+     "telluric": {
+      "pixels": 90,
+      "lowcol": 0.9363319400313362,
+      "era5o3": 0.9363319400313362,
+      "authors": 0.6422535775018341
+     }
+    },
+    "ftsspec_901218_5_8146": {
+     "telluric": {
+      "pixels": 275,
+      "lowcol": 0.6312386592816318,
+      "era5o3": 0.6312386592816318,
+      "authors": 0.6536700661378901
+     }
+    },
+    "ftsspec_901218_5_8176": {
+     "telluric": {
+      "pixels": 409,
+      "lowcol": 0.9545200752086237,
+      "era5o3": 0.9545200752086237,
+      "authors": 0.6780197848696601
+     }
+    },
+    "ftsspec_901218_5_8206": {
+     "telluric": {
+      "pixels": 413,
+      "lowcol": 0.757778622889928,
+      "era5o3": 0.757778622889928,
+      "authors": 0.45028250203884507
+     },
+     "deep": {
+      "pixels": 10,
+      "lowcol": 1.4022495028474016,
+      "era5o3": 1.4022495028474016,
+      "authors": 0.9370090131298877
+     }
+    },
+    "ftsspec_901218_5_8236": {
+     "telluric": {
+      "pixels": 334,
+      "lowcol": 0.6521049815730194,
+      "era5o3": 0.6521049815730194,
+      "authors": 1.1028689013411455
+     },
+     "deep": {
+      "pixels": 7,
+      "lowcol": 1.1848138803512627,
+      "era5o3": 1.1848138803512627,
+      "authors": 0.9928479592328951
+     }
+    },
+    "ftsspec_901218_5_8266": {
+     "telluric": {
+      "pixels": 396,
+      "lowcol": 0.6709488123222067,
+      "era5o3": 0.6709488123222067,
+      "authors": 0.7888843509207597
+     },
+     "deep": {
+      "pixels": 14,
+      "lowcol": 1.3092002269851644,
+      "era5o3": 1.3092002269851644,
+      "authors": 0.8826419284997002
+     }
+    },
+    "ftsspec_901218_5_8296": {
+     "telluric": {
+      "pixels": 456,
+      "lowcol": 0.5670336352587608,
+      "era5o3": 0.5670336352587608,
+      "authors": 0.9231501413916359
+     },
+     "deep": {
+      "pixels": 17,
+      "lowcol": 0.9046486232670174,
+      "era5o3": 0.9046486232670174,
+      "authors": 0.7678478709238692
+     }
+    },
+    "ftsspec_901218_5_8326": {
+     "telluric": {
+      "pixels": 160,
+      "lowcol": 0.5653825814124581,
+      "era5o3": 0.5653825814124581,
+      "authors": 0.4779559330198519
+     }
+    },
+    "ftsspec_901218_5_8356": {
+     "telluric": {
+      "pixels": 542,
+      "lowcol": 0.9138042037570719,
+      "era5o3": 0.9138042037570719,
+      "authors": 0.9003438455260403
+     },
+     "deep": {
+      "pixels": 9,
+      "lowcol": 1.5303181537630446,
+      "era5o3": 1.5303181537630446,
+      "authors": 1.1238097031721759
+     }
+    },
+    "ftsspec_901218_5_8386": {
+     "telluric": {
+      "pixels": 440,
+      "lowcol": 0.5234290484413312,
+      "era5o3": 0.5234290484413312,
+      "authors": 0.9830971731307327
+     },
+     "deep": {
+      "pixels": 9,
+      "lowcol": 1.4507337501669115,
+      "era5o3": 1.4507337501669115,
+      "authors": 1.8561908748019
+     }
+    },
+    "ftsspec_901218_5_8416": {
+     "telluric": {
+      "pixels": 688,
+      "lowcol": 0.913932030591777,
+      "era5o3": 0.913932030591777,
+      "authors": 1.0717090642881502
+     },
+     "deep": {
+      "pixels": 12,
+      "lowcol": 1.0603191038248572,
+      "era5o3": 1.0603191038248572,
+      "authors": 1.1924402696642067
+     }
+    },
+    "ftsspec_901218_5_8446": {
+     "telluric": {
+      "pixels": 536,
+      "lowcol": 1.1430137856005815,
+      "era5o3": 1.1430137856005815,
+      "authors": 1.6241684557895182
+     },
+     "deep": {
+      "pixels": 13,
+      "lowcol": 1.7740650570328993,
+      "era5o3": 1.7740650570328993,
+      "authors": 1.6187927364390529
+     }
+    },
+    "ftsspec_901218_5_8476": {
+     "telluric": {
+      "pixels": 447,
+      "lowcol": 0.7003787408718065,
+      "era5o3": 0.7003787408718065,
+      "authors": 1.0808444744364079
+     },
+     "deep": {
+      "pixels": 10,
+      "lowcol": 1.0884547458802445,
+      "era5o3": 1.0884547458802445,
+      "authors": 0.9366268019630012
+     }
+    },
+    "ftsspec_901218_5_8506": {
+     "telluric": {
+      "pixels": 730,
+      "lowcol": 0.8894689023641923,
+      "era5o3": 0.8894689023641923,
+      "authors": 0.899472997361436
+     },
+     "deep": {
+      "pixels": 18,
+      "lowcol": 1.8786837207898164,
+      "era5o3": 1.8786837207898164,
+      "authors": 0.988474017244949
+     }
+    },
+    "ftsspec_901218_5_8536": {
+     "telluric": {
+      "pixels": 616,
+      "lowcol": 0.7790880154061575,
+      "era5o3": 0.7790880154061575,
+      "authors": 0.8846829470571632
+     },
+     "deep": {
+      "pixels": 7,
+      "lowcol": 1.0852291954846276,
+      "era5o3": 1.0852291954846276,
+      "authors": 0.5944031572261479
+     }
+    },
+    "ftsspec_901218_5_8566": {
+     "telluric": {
+      "pixels": 741,
+      "lowcol": 0.9252783588698805,
+      "era5o3": 0.9252783588698805,
+      "authors": 1.4837434648856282
+     },
+     "deep": {
+      "pixels": 23,
+      "lowcol": 2.1196102049529957,
+      "era5o3": 2.1196102049529957,
+      "authors": 1.7119762232142641
+     }
+    },
+    "ftsspec_901218_5_8596": {
+     "telluric": {
+      "pixels": 829,
+      "lowcol": 1.3753555677697447,
+      "era5o3": 1.3753555677697447,
+      "authors": 3.9445097421550903
+     },
+     "deep": {
+      "pixels": 13,
+      "lowcol": 2.6141818831444397,
+      "era5o3": 2.6141818831444397,
+      "authors": 3.9200941234446467
+     }
+    },
+    "ftsspec_901218_5_8626": {
+     "telluric": {
+      "pixels": 1294,
+      "lowcol": 0.6759847220901665,
+      "era5o3": 0.6759847220901665,
+      "authors": 2.1454506041188655
+     },
+     "deep": {
+      "pixels": 38,
+      "lowcol": 1.3332939174609184,
+      "era5o3": 1.3332939174609184,
+      "authors": 1.9721867004005016
+     }
+    },
+    "ftsspec_901218_5_8656": {
+     "telluric": {
+      "pixels": 1331,
+      "lowcol": 1.326624695565475,
+      "era5o3": 1.326624695565475,
+      "authors": 2.851319652711783
+     },
+     "deep": {
+      "pixels": 43,
+      "lowcol": 1.3129109233916005,
+      "era5o3": 1.3129109233916005,
+      "authors": 3.2299452401994917
+     }
+    },
+    "ftsspec_901218_5_8686": {
+     "telluric": {
+      "pixels": 1059,
+      "lowcol": 1.3705003311345323,
+      "era5o3": 1.3705003311345323,
+      "authors": 3.436193599281355
+     },
+     "deep": {
+      "pixels": 51,
+      "lowcol": 1.8698304283841696,
+      "era5o3": 1.8698304283841696,
+      "authors": 2.751643490022697
+     }
+    },
+    "ftsspec_901218_5_8746": {
+     "telluric": {
+      "pixels": 1082,
+      "lowcol": 1.9812959409752344,
+      "era5o3": 1.9812959409752344,
+      "authors": 3.480810894367994
+     },
+     "deep": {
+      "pixels": 38,
+      "lowcol": 2.155675577837199,
+      "era5o3": 2.155675577837199,
+      "authors": 4.5635868645069815
+     }
+    },
+    "ftsspec_901218_5_8776": {
+     "telluric": {
+      "pixels": 1411,
+      "lowcol": 1.0688624119293966,
+      "era5o3": 1.0688624119293966,
+      "authors": 4.060910820962164
+     },
+     "deep": {
+      "pixels": 26,
+      "lowcol": 1.7306564889921612,
+      "era5o3": 1.7306564889921612,
+      "authors": 4.0806329462059
+     }
+    },
+    "ftsspec_901218_5_8836": {
+     "telluric": {
+      "pixels": 1162,
+      "lowcol": 1.4118385420391626,
+      "era5o3": 1.4118385420391626,
+      "authors": 7.603217574358595
+     },
+     "deep": {
+      "pixels": 113,
+      "lowcol": 1.651435141057215,
+      "era5o3": 1.651435141057215,
+      "authors": 9.605879448617783
+     }
+    },
+    "ftsspec_901218_5_8926": {
+     "telluric": {
+      "pixels": 1146,
+      "lowcol": 1.4660562493948857,
+      "era5o3": 1.4660562493948857,
+      "authors": 9.105542072994162
+     },
+     "deep": {
+      "pixels": 52,
+      "lowcol": 1.8666685623898753,
+      "era5o3": 1.8666685623898753,
+      "authors": 10.764527482862094
+     }
+    },
+    "ftsspec_901218_5_8956": {
+     "telluric": {
+      "pixels": 1091,
+      "lowcol": 1.5615687005331436,
+      "era5o3": 1.5615687005331436,
+      "authors": 5.552688434453875
+     },
+     "deep": {
+      "pixels": 40,
+      "lowcol": 2.121930554409021,
+      "era5o3": 2.121930554409021,
+      "authors": 7.392084324411898
+     }
+    },
+    "ftsspec_901218_5_8986": {
+     "telluric": {
+      "pixels": 397,
+      "lowcol": 1.7531033822722415,
+      "era5o3": 1.7531033822722415,
+      "authors": 3.6403937047043575
+     },
+     "deep": {
+      "pixels": 11,
+      "lowcol": 1.7933539761527202,
+      "era5o3": 1.7933539761527202,
+      "authors": 4.899464232859813
+     }
+    }
+   }
+  }
+ }
+}
