@@ -322,18 +322,19 @@ def plot(out: dict) -> None:
     held = out["held_bytes_fit_workload"]
     before = (held["dense_offsets"] + held["dense_mask"]) / 1e6
     after = held["sparse_vectors"] / 1e6
-    ax_held.bar([0], [held["dense_offsets"] / 1e6], color=GREY, width=0.6, label="dense offsets (f64)")
+    ax_held.bar([0], [held["dense_offsets"] / 1e6], color=GREY, width=0.6, label="dense offsets (f64, ExoJAX Direct)")
     ax_held.bar([0], [held["dense_mask"] / 1e6], bottom=[held["dense_offsets"] / 1e6], color="#aaaaaa",
-                width=0.6, label="core mask (bool)")
+                width=0.6, label="core mask (bool, earlier tellurix)")
     ax_held.bar([1], [after], color=BLUE, width=0.6, label="1-D vectors + core list")
     ax_held.set_yscale("log")
-    ax_held.set_ylim(0.5, 2e3)
+    ax_held.set_ylim(0.5, 3e4)
     ax_held.set_xticks([0, 1])
     ax_held.set_xticklabels(["(line, grid)\nmatrices", "recomputed\nin kernel"])
     ax_held.set_xlabel("5005–5025 cm$^{-1}$, H$_2$O + CO$_2$", fontsize=6.5)
     ax_held.set_ylabel("held on device (MB)")
-    ax_held.text(0, before * 1.15, f"{before:.0f} MB", ha="center", fontsize=6.5)
-    ax_held.text(1, after * 1.15, f"{after:.2f} MB", ha="center", fontsize=6.5)
+    ax_held.text(0, before * 1.15, f"{held['dense_offsets'] / 1e6:.0f} + {held['dense_mask'] / 1e6:.0f} MB",
+                 ha="center", fontsize=6.5)
+    ax_held.text(1, after * 1.15, f"{after:.1f} MB", ha="center", fontsize=6.5)
     ax_held.set_title("(d) memory held", loc="left")
     ax_held.text(0.98, 0.97, "compile + first call:\n"
                  f"Direct {out['time_direct']['compile_and_first_s']:.1f} s, "

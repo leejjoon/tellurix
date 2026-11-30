@@ -1,0 +1,260 @@
+{
+ "generated_by": "benchmarks/modit_vs_direct.py",
+ "about": "Workload as ``paper/figures/fig_method_sparse_core.py``: AER 3.9 H2O, the 12-layer Kitt Peak 1994 profile, the constant-velocity grid of ``benchmarks/benchmark.py`` (which is log-uniform, as MODIT needs), and windows of 100 cm-1 (the paper's) and wider ones. For each window and calculator: compile plus first call, steady-state median of all 12 layers' cross sections, and accuracy against Direct (relative difference of tau = sigma * N for the whole column, at pixels where tau > 1e-3, so far-wing round-off does not count).",
+ "runs": [
+  {
+   "window_cm1": [
+    5000.0,
+    5100.0
+   ],
+   "resolving_power": 45000.0,
+   "samples_per_resolution": 4.0,
+   "lines": 4669,
+   "samples": 5348,
+   "layers": 12,
+   "calculators": {
+    "direct": {
+     "compile_and_first_s": 20.274501528590918,
+     "median_ms": 1274.4701644405723,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.0,
+     "tau_rel_p99": 3.5264112832790507e-16,
+     "tau_rel_max": 4.533929446305689e-16
+    },
+    "sparse": {
+     "compile_and_first_s": 2.126118954271078,
+     "median_ms": 121.07812892645597
+    },
+    "sparse_mixed": {
+     "compile_and_first_s": 1.6152406949549913,
+     "median_ms": 7.134590297937393,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 1.2229429919270962e-08,
+     "tau_rel_p99": 8.447314406002929e-08,
+     "tau_rel_max": 1.3118221524257452e-07
+    },
+    "modit_vector_r0.2": {
+     "compile_and_first_s": 20.7448786534369,
+     "median_ms": 7003.136541694403,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.013839994969089914,
+     "tau_rel_p99": 0.15375276711318916,
+     "tau_rel_max": 0.4371239620274758
+    },
+    "modit_matrix_r0.2": {
+     "compile_and_first_s": 1.277257887646556,
+     "median_ms": 9.317141957581043,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.016266204380954198,
+     "tau_rel_p99": 0.16266360150318643,
+     "tau_rel_max": 0.45358077739241937
+    },
+    "modit_vector_r0.1": {
+     "compile_and_first_s": 19.10336948558688,
+     "median_ms": 6791.589472442865,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.013515736792276911,
+     "tau_rel_p99": 0.15403209887517375,
+     "tau_rel_max": 0.43814324388443776
+    },
+    "modit_matrix_r0.1": {
+     "compile_and_first_s": 1.0516692604869604,
+     "median_ms": 15.46546258032322,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.014250483978405573,
+     "tau_rel_p99": 0.16206482231146102,
+     "tau_rel_max": 0.45676286101389235
+    }
+   },
+   "tau_weights": "H2O vmr * layer pressure thickness (relative column)",
+   "device": "cuda:0"
+  },
+  {
+   "window_cm1": [
+    4800.0,
+    5200.0
+   ],
+   "resolving_power": 45000.0,
+   "samples_per_resolution": 4.0,
+   "lines": 11614,
+   "samples": 16212,
+   "layers": 12,
+   "calculators": {
+    "direct": {
+     "skipped": "188286168 pairs; the dense 12-layer vmap does not fit in device memory"
+    },
+    "sparse": {
+     "compile_and_first_s": 2.936988538131118,
+     "median_ms": 901.7145102843642
+    },
+    "sparse_mixed": {
+     "compile_and_first_s": 1.998791566118598,
+     "median_ms": 43.267449364066124,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 9.749739065917455e-09,
+     "tau_rel_p99": 8.371669046961637e-08,
+     "tau_rel_max": 1.447133453657676e-07
+    },
+    "modit_vector_r0.2": {
+     "compile_and_first_s": 14.58012418076396,
+     "median_ms": 6761.715069413185,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.010510125237397722,
+     "tau_rel_p99": 0.10592878616420687,
+     "tau_rel_max": 0.4671008621532284
+    },
+    "modit_matrix_r0.2": {
+     "compile_and_first_s": 1.4700832087546587,
+     "median_ms": 18.76965258270502,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.014901244679705855,
+     "tau_rel_p99": 0.10634843729564646,
+     "tau_rel_max": 0.4808106096473506
+    },
+    "modit_vector_r0.1": {
+     "compile_and_first_s": 14.909168301150203,
+     "median_ms": 7160.335175693035,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.009959890429586005,
+     "tau_rel_p99": 0.10545177657505328,
+     "tau_rel_max": 0.4668800632163955
+    },
+    "modit_matrix_r0.1": {
+     "compile_and_first_s": 1.2557969223707914,
+     "median_ms": 30.79360816627741,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.010916827961835119,
+     "tau_rel_p99": 0.10924878424076116,
+     "tau_rel_max": 0.48596434507909925
+    }
+   },
+   "tau_weights": "H2O vmr * layer pressure thickness (relative column)",
+   "device": "cuda:0"
+  },
+  {
+   "window_cm1": [
+    5000.0,
+    5100.0
+   ],
+   "resolving_power": 100000.0,
+   "samples_per_resolution": 4.0,
+   "lines": 4669,
+   "samples": 11884,
+   "layers": 12,
+   "calculators": {
+    "direct": {
+     "skipped": "55486396 pairs; the dense 12-layer vmap does not fit in device memory"
+    },
+    "sparse": {
+     "compile_and_first_s": 2.4435837399214506,
+     "median_ms": 266.8071314692497
+    },
+    "sparse_mixed": {
+     "compile_and_first_s": 2.158085448667407,
+     "median_ms": 15.14392625540495,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 1.2677573349209627e-08,
+     "tau_rel_p99": 9.347388591411155e-08,
+     "tau_rel_max": 1.2946549975643566e-07
+    },
+    "modit_vector_r0.2": {
+     "compile_and_first_s": 20.562275242060423,
+     "median_ms": 7122.526353225112,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.0032376275874970123,
+     "tau_rel_p99": 0.0386959053335793,
+     "tau_rel_max": 0.14095424425574685
+    },
+    "modit_matrix_r0.2": {
+     "compile_and_first_s": 1.2040585801005363,
+     "median_ms": 10.667665861546993,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.006685444268998827,
+     "tau_rel_p99": 0.039679389681928925,
+     "tau_rel_max": 0.1485752957300922
+    },
+    "modit_vector_r0.1": {
+     "compile_and_first_s": 19.19164021126926,
+     "median_ms": 6741.864200681448,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.002148003792719799,
+     "tau_rel_p99": 0.039590787261460064,
+     "tau_rel_max": 0.14187508147338515
+    },
+    "modit_matrix_r0.1": {
+     "compile_and_first_s": 1.2946030925959349,
+     "median_ms": 17.413461580872536,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.0034595453804911747,
+     "tau_rel_p99": 0.03994155937587591,
+     "tau_rel_max": 0.15209554501492034
+    }
+   },
+   "tau_weights": "H2O vmr * layer pressure thickness (relative column)",
+   "device": "cuda:0"
+  },
+  {
+   "window_cm1": [
+    4800.0,
+    5200.0
+   ],
+   "resolving_power": 100000.0,
+   "samples_per_resolution": 4.0,
+   "lines": 11614,
+   "samples": 36026,
+   "layers": 12,
+   "calculators": {
+    "direct": {
+     "skipped": "418405964 pairs; the dense 12-layer vmap does not fit in device memory"
+    },
+    "sparse": {
+     "compile_and_first_s": 4.468761999160051,
+     "median_ms": 2008.16435739398
+    },
+    "sparse_mixed": {
+     "compile_and_first_s": 2.459661139175296,
+     "median_ms": 95.51973640918732,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 1.0260228711034109e-08,
+     "tau_rel_p99": 8.981597359319711e-08,
+     "tau_rel_max": 1.436146786609091e-07
+    },
+    "modit_vector_r0.2": {
+     "compile_and_first_s": 16.137972896918654,
+     "median_ms": 7126.842636615038,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.003196467983891606,
+     "tau_rel_p99": 0.028027425922781447,
+     "tau_rel_max": 0.06560155509574846
+    },
+    "modit_matrix_r0.2": {
+     "compile_and_first_s": 1.0821867939084768,
+     "median_ms": 13.84066604077816,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.007090040658709453,
+     "tau_rel_p99": 0.02786153645482511,
+     "tau_rel_max": 0.06770232435014233
+    },
+    "modit_vector_r0.1": {
+     "compile_and_first_s": 16.046479428187013,
+     "median_ms": 7276.412688195705,
+     "reference": "sparse float64 (= Direct to 4e-16)",
+     "tau_rel_median": 0.0020202246491630685,
+     "tau_rel_p99": 0.028263470194957365,
+     "tau_rel_max": 0.06554072447468313
+    },
+    "modit_matrix_r0.1": {
+     "compile_and_first_s": 1.2825268041342497,
+     "median_ms": 21.34815603494644,
+     "reference": "sparse float64, Pself = 0",
+     "tau_rel_median": 0.0034421254803550035,
+     "tau_rel_p99": 0.028128563542381673,
+     "tau_rel_max": 0.06857641599107235
+    }
+   },
+   "tau_weights": "H2O vmr * layer pressure thickness (relative column)",
+   "device": "cuda:0"
+  }
+ ],
+ "note": "Direct is skipped where its dense 12-layer vmap exceeds the 32 GB device; accuracy is then against the float64 sparse core, equal to Direct to 4e-16."
+}
