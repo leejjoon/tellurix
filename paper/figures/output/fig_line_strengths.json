@@ -1,0 +1,61 @@
+{
+ "generated_by": "paper/figures/fig_line_strengths.py",
+ "a": {
+  "features": 1643,
+  "slope": 0.9584913224501885,
+  "solar_model_expects": 0.574487895716946
+ },
+ "b": {
+  "features_plotted": 1574,
+  "features": 1574,
+  "correlation": 0.7895091090095145,
+  "baker_rms_before": 0.04780393625501933,
+  "baker_rms_after_solar_mean": 0.03191612562145337,
+  "features_over_8pct": 159,
+  "same_sign_over_8pct": 150
+ },
+ "c": {
+  "features": 1454,
+  "flagged_fixed": 19,
+  "mean_inverse_airmass": 0.6743638496440602,
+  "fixed_residue_expects": 1.482879013351347,
+  "weighted_fit": 0.021796025272468593,
+  "unweighted_fit": 0.10165628296323276,
+  "pull_rms": 1.186373018960209,
+  "fraction_over_3_sigma": 0.013067400275103164
+ },
+ "d": {
+  "region_1": {
+   "pages": 72,
+   "median_percent": {
+    "w100": 0.9400793143706786,
+    "strength": 0.8391884888747794,
+    "agree": 0.8883886421543556,
+    "detrended": 0.8882882520717992
+   },
+   "pages_flatter_than_w100": {
+    "strength": 47,
+    "agree": 49,
+    "detrended": 50
+   }
+  },
+  "region_2": {
+   "pages": 60,
+   "median_percent": {
+    "w100": 0.6876633139061387,
+    "strength": 0.6310505890312252,
+    "agree": 0.6442669777428167,
+    "detrended": 0.6389966684188879
+   },
+   "pages_flatter_than_w100": {
+    "strength": 44,
+    "agree": 47,
+    "detrended": 46
+   }
+  },
+  "windows": 132,
+  "flatter": 96,
+  "median_before": 0.8633233094810792,
+  "median_after": 0.7041929932080113
+ }
+}

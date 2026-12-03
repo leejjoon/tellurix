@@ -69,3 +69,49 @@ def test_database_scales_only_the_lines_the_table_lists(tmp_path):
         recorded_line_strength_table(dict(record, line_strength_table_sha256="0" * 64), tmp_path)
     with pytest.raises(FileNotFoundError):
         recorded_line_strength_table(record, tmp_path / "elsewhere")
+
+
+# The production table ships with the package, byte for byte the file the
+# 2026-10-24 refits recorded (data/corrected/solar/*_summary.json).
+PRODUCTION_SHA256 = "a7bf5a83369234b9722f442dd743deced2f54f8d5256669fcf86a4710e7662a6"
+
+
+def test_the_production_table_ships_unchanged():
+    from tellurix import packaged_line_strength_tables, resolve_line_strength_table
+
+    assert "step3_iter1" in packaged_line_strength_tables()
+    path = resolve_line_strength_table("step3_iter1")
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == PRODUCTION_SHA256
+    table = LineStrengthTable.load("step3_iter1")
+    assert table.factor.size == table.provenance["lines"] == 3465
+    assert 8800.0 <= table.wavenumber_cm1.min() and table.wavenumber_cm1.max() <= 17600.0
+
+
+def test_a_name_and_the_packaged_path_give_the_same_record_and_factors():
+    from tellurix import resolve_line_strength_table
+
+    path = resolve_line_strength_table("step3_iter1.npz")
+    assert line_strength_provenance("step3_iter1") == line_strength_provenance(path)
+    assert line_strength_provenance("step3_iter1")["line_strength_table"] == "step3_iter1.npz"
+    a, b = LineStrengthTable.load("step3_iter1"), LineStrengthTable.load(path)
+    np.testing.assert_array_equal(a.factor, b.factor)
+
+
+def test_a_local_file_wins_and_an_unknown_name_is_refused(tmp_path):
+    from tellurix import resolve_line_strength_table
+
+    local = _table().save(tmp_path / "step3_iter1.npz")
+    assert resolve_line_strength_table(local) == local
+    assert resolve_line_strength_table(None) is None
+    with pytest.raises(FileNotFoundError, match="packaged"):
+        resolve_line_strength_table(tmp_path / "no_such_table")
+
+
+def test_a_released_record_finds_the_packaged_table(tmp_path):
+    physics = {"line_strength_table": "step3_iter1.npz", "line_strength_table_sha256": PRODUCTION_SHA256}
+    found = recorded_line_strength_table(physics, tmp_path)  # tmp_path holds no table
+    assert hashlib.sha256(found.read_bytes()).hexdigest() == PRODUCTION_SHA256
+    with pytest.raises(ValueError, match="not the table"):
+        recorded_line_strength_table({**physics, "line_strength_table_sha256": "0" * 64}, tmp_path)
+    with pytest.raises(FileNotFoundError, match="packaged"):
+        recorded_line_strength_table({"line_strength_table": "other.npz"}, tmp_path)

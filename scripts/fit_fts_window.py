@@ -145,8 +145,8 @@ def main() -> None:
                              "--speed-dependence-species; 0 keeps the Voigt")
     parser.add_argument("--speed-dependence-species", default="H2O")
     parser.add_argument("--line-strength-table", type=Path, default=None,
-                        help="per-line strength factors (scripts/build_line_strength_table.py), "
-                             "relative to the checkout; without it AER's strengths")
+                        help="per-line strength factors: a packaged table's name (step3_iter1) or a "
+                             "path relative to the checkout (build_line_strength_table.py); without it AER's strengths")
     parser.add_argument("--telluric-from-clean-pixels", action=argparse.BooleanOptionalAction,
                         default=False,
                         help="telluric parameters from pixels clear of solar lines; see "

@@ -187,6 +187,29 @@ negligible overhead; the pressure-shifted GPU forward path costs about 2 ms
 more in the measured order. See [the corrected-mode guide](docs/lblrtm_corrected_mode.md)
 for usage, assumptions, and reproduction.
 
+## Optional per-line strength corrections (8800--17600 cm-1)
+
+Some AER 3.9 H2O strengths are off by several percent, and HITRAN2024
+agrees with AER on them. tellurix ships an empirical correction table,
+`step3_iter1`, measured from Kitt Peak solar spectra (Wallace et al. 2011, the
+1983-06-26 file pair, `niratl`) and 53 of Baker et al. (2020)'s IAG telluric
+spectra: 1,771 features, 3,465 lines (all but 3 of them H2O), factor rms 4.5%. It is off by default;
+name it when loading the lines to use it:
+
+```python
+db = AERLineDatabase(line_file, "H2O", window, line_strength_table="step3_iter1")
+```
+
+The FTS scripts take `--line-strength-table step3_iter1`. The table multiplies
+the strengths of the lines it lists and leaves every other line at AER's; it
+changes nothing outside 8800--17600 cm-1, so the IGRINS and Arcturus pipelines
+do not use it. A path to another table built by
+`scripts/build_line_strength_table.py` works the same way. A fit records the
+table's name and SHA-256, and `rebuild_fts_window.py` and the exporters refuse a
+table whose hash differs. How the factors were measured and vetted (held-out
+tests, an air-mass test separating strength errors from reduction artefacts) is
+in [docs/line_intensity_corrections.md](docs/line_intensity_corrections.md).
+
 ## Fitted results
 
 The run records, night calibrations and species-scan cache the pipelines

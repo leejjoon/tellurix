@@ -11,6 +11,12 @@ line in its cluster: these spectra cannot split a blend.
 
 Off by default. A run records the table's SHA-256 and what it was built from
 (:func:`line_strength_provenance`); a record without the key used AER's strengths.
+
+The production table ships with the package (``line_strength_tables/``), byte for
+byte the file the 2026-10-24 refits recorded, so ``line_strength_table="step3_iter1"``
+works in any install (:func:`resolve_line_strength_table`). It covers H2O (3,462
+of its 3,465 lines; 3 are O2) over 8800-17600 cm-1, measured at Kitt Peak and
+Goettingen; outside that range it changes nothing.
 """
 
 from __future__ import annotations
@@ -29,6 +35,39 @@ MATCH_TOLERANCE_CM1 = 1e-5
 ELOWER_TOLERANCE_CM1 = 1e-3
 
 _TABLES: dict = {}
+
+# Tables that ship with the package, by file name. step3_iter1.npz is the production
+# table (docs/solar_fit_plan.md, 2026-10-24; SHA-256 a7bf5a83...).
+PACKAGED_DIRECTORY = Path(__file__).resolve().parent / "line_strength_tables"
+
+
+def packaged_line_strength_tables() -> list[str]:
+    """Names of the tables that ship with tellurix, without the ``.npz``."""
+
+    return sorted(path.stem for path in PACKAGED_DIRECTORY.glob("*.npz"))
+
+
+def resolve_line_strength_table(table: str | Path | None) -> Path | None:
+    """The file a ``line_strength_table`` argument names.
+
+    An existing path wins. Otherwise the argument's last component, with or without
+    ``.npz``, is looked up among the packaged tables, so ``"step3_iter1"`` and a
+    record's ``data/line_strength/step3_iter1.npz`` both find the shipped copy where
+    no local one exists. Run records hold the table's SHA-256, so a fallback can never
+    stand in for a different table unnoticed (:func:`recorded_line_strength_table`).
+    """
+
+    if table is None:
+        return None
+    path = Path(table)
+    if path.exists():
+        return path
+    name = path.name if path.suffix == ".npz" else f"{path.name}.npz"
+    packaged = PACKAGED_DIRECTORY / name
+    if packaged.exists():
+        return packaged
+    raise FileNotFoundError(f"no line-strength table at {table}, and none packaged as {name} "
+                            f"(packaged: {', '.join(packaged_line_strength_tables()) or 'none'})")
 
 
 @dataclass(frozen=True)
@@ -55,7 +94,7 @@ class LineStrengthTable:
     def load(cls, path: str | Path) -> "LineStrengthTable":
         """Read a table written by :meth:`save`, cached by path, size and mtime."""
 
-        path = Path(path)
+        path = resolve_line_strength_table(path)
         status = path.stat()
         key = (str(path.resolve()), status.st_size, status.st_mtime_ns)
         if key not in _TABLES:
@@ -111,25 +150,30 @@ def line_strength_provenance(table: str | Path | None) -> dict:
 
     if table is None:
         return {}
-    loaded = LineStrengthTable.load(table)
-    return {"line_strength_table": Path(table).name,
-            "line_strength_table_sha256": hashlib.sha256(Path(table).read_bytes()).hexdigest(),
+    path = resolve_line_strength_table(table)
+    loaded = LineStrengthTable.load(path)
+    return {"line_strength_table": path.name,
+            "line_strength_table_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             "line_strength_built_from": json.dumps(loaded.provenance.get("built_from"), sort_keys=True)}
 
 
 def recorded_line_strength_table(physics, directory: str | Path) -> Path | None:
     """The table a record used, found by name in ``directory`` and held to its SHA-256.
 
-    None for a record that used AER's strengths. A table rebuilt since the run --
-    same name, other factors -- is refused rather than silently used.
+    None for a record that used AER's strengths. Where ``directory`` lacks it, the
+    packaged table of that name is used, so a released record rebuilds in any
+    install. A table rebuilt since the run -- same name, other factors -- is refused
+    rather than silently used.
     """
 
     name = physics.get("line_strength_table")
     if not name:
         return None
-    path = Path(directory) / name
-    if not path.exists():
-        raise FileNotFoundError(f"the record used line-strength table {name}, not found in {directory}")
+    try:
+        path = resolve_line_strength_table(Path(directory) / name)
+    except FileNotFoundError:
+        raise FileNotFoundError(f"the record used line-strength table {name}, not found in "
+                                f"{directory} or among the packaged tables") from None
     recorded = physics.get("line_strength_table_sha256")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if recorded is not None and digest != recorded:

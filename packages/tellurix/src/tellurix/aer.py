@@ -274,7 +274,8 @@ class AERLineDatabase:
     Lorentzian shape (docs/solar_fit_plan.md §4r). ``line_strength_table`` names a
     :class:`tellurix.line_strength.LineStrengthTable` whose factors multiply the
     strengths of the lines it lists (docs/line_intensity_corrections.md); the rest
-    keep AER's.
+    keep AER's. It is a path or the name of a packaged table: ``"step3_iter1"`` is
+    the production table, almost all H2O lines, over 8800-17600 cm-1.
     """
 
     dbtype = "hitran"

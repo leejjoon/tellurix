@@ -106,8 +106,8 @@ def main() -> None:
                         help="multiply H2O's and O2's gamma_air and gamma_self, as the solar fits "
                              "did (x1.06-1.11); write to another --output-dir")
     parser.add_argument("--line-strength-table", type=Path, default=None,
-                        help="per-line strength factors (scripts/build_line_strength_table.py), "
-                             "relative to the checkout; write to another --output-dir")
+                        help="per-line strength factors: a packaged table's name (step3_iter1) or a "
+                             "path relative to the checkout (build_line_strength_table.py); write to another --output-dir")
     parser.add_argument("--speed-dependence", type=float, default=0.0,
                         help="Gamma2/Gamma0 of a speed-dependent Voigt for H2O; 0 keeps the Voigt. "
                              "Write to another --output-dir")
