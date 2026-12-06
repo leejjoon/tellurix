@@ -188,23 +188,24 @@ moved along a spline by the table's offset.
   shift to `nu_lines` at read time; `scripts/build_line_position_table.py` spreads a
   feature's shrunk offset over its member lines (3910 lines). Both Wallace regions refitted
   with production settings plus the table (`data/corrected/solar/wallace2011_position_heldout`,
-  region 1 only so far: region 2 started at 13460, not production's 13450, so no page
-  matched; it is being rerun with `--v1 13450`), compared with
+  255 of 255 pages; region 2 needs `--v1 13450`: its data now start at 13460.0, and the
+  default start rounds up to 13460, off production's page grid), compared with
   `step3_iter1` by `scripts/compare_line_position_refit.py` -> `docs/line_position_refit_wallace.json`.
   The run records differ only in the table.
 
-  | | Wallace refit, region 1 |
+  | | Wallace refit, both regions |
   |---|---|
-  | pages with >= 20 telluric pixels | 96; 80 rms better, 72 chi^2 better |
-  | median page rms at T < 0.98 | 0.647 -> 0.632% (-2.0%) |
-  | median reduced chi^2 change | -0.3% |
-  | local sum of squares, offset 0-50 / 50-100 / > 100 m/s | -10% / -29% / -26% |
-  | re-measured offsets, 987 features: rms | 82 -> 48 m/s |
-  | the same, median abs | 30 -> 15 m/s |
-  | slope of remaining offset on the table | 0.20 |
+  | pages with >= 20 telluric pixels | 178; 143 rms better, 127 chi^2 better |
+  | median page rms at T < 0.98 | 0.672 -> 0.641% |
+  | median per-page rms change | -2.0% region 1 (96 pages), 0.0% region 2 (82) |
+  | median reduced chi^2 change | 0.0% |
+  | local sum of squares, offset 0-50 / 50-100 / > 100 m/s | -9% / -27% / -26% |
+  | re-measured offsets, 1299 features: rms | 77 -> 45 m/s |
+  | the same, median abs | 28 -> 14 m/s |
+  | slope of remaining offset on the table | 0.21 |
 
-  The refit gains more than the emulation did at the features (-29% against -14% at
-  50-100 m/s; the page sets differ, 96 against 111). Not yet explained; one candidate is
+  The refit gains more than the emulation did at the features (-27% against -14% at
+  50-100 m/s; the page sets differ, 178 against 111). Not yet explained; one candidate is
   that the page's velocity and stretch no longer bend to the line errors. The remaining offsets still lean toward the table (slope 0.20), as expected
   from the shrunk values. 13947.2 (region 2 page 13930, a single-page run with the
   same settings): residual rms 2.34 -> 1.49%.
