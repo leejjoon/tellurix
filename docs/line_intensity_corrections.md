@@ -209,8 +209,27 @@ moved along a spline by the table's offset.
   that the page's velocity and stretch no longer bend to the line errors. The remaining offsets still lean toward the table (slope 0.20), as expected
   from the shrunk values. 13947.2 (region 2 page 13930, a single-page run with the
   same settings): residual rms 2.34 -> 1.49%.
-- Next: the IAG atlas refit (another site), then a joint per-line fit for the crowded
-  features.
+- **Refit, IAG atlas (Goettingen, held out).** The production `--iag` command plus the
+  table, 9400-17040 cm-1 (the table's range; 255 windows, 3 shards on one GPU,
+  `data/corrected/solar/iag_position_heldout`), against `data/corrected/solar/iag`
+  -> `docs/line_position_refit_iag.json`. The run records differ only in the table.
+
+  | | Wallace 2011 | IAG atlas |
+  |---|---|---|
+  | pages compared | 178; 143 rms better | 196; 151 rms better |
+  | median per-page rms change | -2.0% / 0.0% (regions 1 / 2) | -0.2% |
+  | local sum of squares, offset 0-50 / 50-100 / > 100 m/s | -9% / -27% / -26% | -8% / -22% / -27% |
+  | re-measured offsets: rms | 77 -> 45 m/s | 93 -> 60 m/s |
+  | the same, median abs | 28 -> 14 m/s | 41 -> 28 m/s |
+  | slope of remaining offset on the table | 0.21 | 0.40 |
+
+  At the features the gain carries over to another site and instrument almost unchanged;
+  page-wide it is small. More of the table's offset is left at Goettingen (slope 0.40
+  against 0.21), which a pressure-shift share of the error would predict (delta_air
+  scales with pressure, ~1.4x at 0.2 km), but the emulation's raw-table slopes (1.06
+  IAG against 0.96 Wallace) did not show it, so it is not evidence either way yet.
+- Next: a joint per-line fit for the crowded features; a table from all fits for
+  production use.
 
 ## Without our solar model: Baker et al. 2020's telluric spectra
 
