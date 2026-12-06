@@ -119,25 +119,38 @@ class LineStrengthTable:
     def factors(self, molecule_id: int, isotope, wavenumber_cm1, elower_cm1):
         """Each line's factor, 1 where the table has no entry, and the mask of lines found."""
 
-        isotope = np.asarray(isotope)
-        nu = np.asarray(wavenumber_cm1, dtype=float)
-        elower = np.asarray(elower_cm1, dtype=float)
-        result = np.ones(nu.size)
-        found = np.zeros(nu.size, dtype=bool)
-        start = np.searchsorted(self.wavenumber_cm1, nu - MATCH_TOLERANCE_CM1, side="left")
-        stop = np.searchsorted(self.wavenumber_cm1, nu + MATCH_TOLERANCE_CM1, side="right")
-        # Lines sharing a position to 1e-5 cm-1 are a handful at most; walk them as
-        # a vector. Isotopologue and lower-state energy tell such a pair apart.
-        for step in range(int(np.max(stop - start, initial=0))):
-            candidate = start + step
-            inside = candidate < stop
-            index = np.where(inside, candidate, 0)
-            good = (inside & ~found & (self.molecule_id[index] == molecule_id)
-                    & (self.isotope[index] == isotope)
-                    & (np.abs(self.elower_cm1[index] - elower) <= ELOWER_TOLERANCE_CM1))
-            result = np.where(good, self.factor[index], result)
-            found |= good
-        return result, found
+        return match_lines(self.molecule_id, self.isotope, self.wavenumber_cm1, self.elower_cm1,
+                           self.factor, 1.0, molecule_id, isotope, wavenumber_cm1, elower_cm1)
+
+
+def match_lines(table_molecule, table_isotope, table_nu, table_elower, table_value, default,
+                molecule_id: int, isotope, wavenumber_cm1, elower_cm1):
+    """Each line's value from a per-line table, ``default`` where it has none, and the found mask.
+
+    A line matches an entry of its molecule and isotopologue within
+    ``MATCH_TOLERANCE_CM1`` in position and ``ELOWER_TOLERANCE_CM1`` in lower-state
+    energy; the table must be sorted by wavenumber.
+    """
+
+    isotope = np.asarray(isotope)
+    nu = np.asarray(wavenumber_cm1, dtype=float)
+    elower = np.asarray(elower_cm1, dtype=float)
+    result = np.full(nu.size, float(default))
+    found = np.zeros(nu.size, dtype=bool)
+    start = np.searchsorted(table_nu, nu - MATCH_TOLERANCE_CM1, side="left")
+    stop = np.searchsorted(table_nu, nu + MATCH_TOLERANCE_CM1, side="right")
+    # Lines sharing a position to 1e-5 cm-1 are a handful at most; walk them as
+    # a vector. Isotopologue and lower-state energy tell such a pair apart.
+    for step in range(int(np.max(stop - start, initial=0))):
+        candidate = start + step
+        inside = candidate < stop
+        index = np.where(inside, candidate, 0)
+        good = (inside & ~found & (table_molecule[index] == molecule_id)
+                & (table_isotope[index] == isotope)
+                & (np.abs(table_elower[index] - elower) <= ELOWER_TOLERANCE_CM1))
+        result = np.where(good, table_value[index], result)
+        found |= good
+    return result, found
 
 
 def line_strength_provenance(table: str | Path | None) -> dict:

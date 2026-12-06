@@ -276,6 +276,9 @@ class AERLineDatabase:
     strengths of the lines it lists (docs/line_intensity_corrections.md); the rest
     keep AER's. It is a path or the name of a packaged table: ``"step3_iter1"`` is
     the production table, almost all H2O lines, over 8800-17600 cm-1.
+    ``line_position_table`` (experimental) names a
+    :class:`tellurix.line_position.LinePositionTable` whose shifts are added to the
+    positions of the lines it lists, after every other table has been matched.
     """
 
     dbtype = "hitran"
@@ -292,6 +295,7 @@ class AERLineDatabase:
         pressure_shift_table: str | Path | None = None,
         pressure_width_scale: float = 1.0,
         line_strength_table: str | Path | None = None,
+        line_position_table: str | Path | None = None,
     ) -> None:
         molecule = molecule.upper()
         if molecule not in AER_MOLECULE_IDS:
@@ -411,6 +415,22 @@ class AERLineDatabase:
             self.line_strength_ref_original = self.line_strength_ref_original * factor
             self.logsij0 = jnp.log(self.line_strength_ref_original)
             self.strengths_scaled = int(found.sum())
+        # Last: the tables above match lines by their catalogue positions.
+        self.line_position_table = line_position_table
+        self.positions_shifted = 0
+        if line_position_table is not None:
+            from .line_position import LinePositionTable
+
+            shift, found = LinePositionTable.load(line_position_table).shifts(
+                self.molecid, self.isoid, self.nu_lines, self.elower)
+            self.nu_lines = self.nu_lines + shift
+            self.positions_shifted = int(found.sum())
+            order = np.argsort(self.nu_lines, kind="stable")
+            if np.any(order != np.arange(order.size)):
+                for name in self._LINE_ARRAYS + ("coupling_y", "coupling_g"):
+                    value = getattr(self, name)
+                    setattr(self, name, (jnp.asarray(value)[order] if isinstance(value, jnp.ndarray)
+                                         else np.asarray(value)[order]))
 
     _LINE_ARRAYS = (
         "isoid", "nu_lines", "line_strength_ref_original", "logsij0", "A",

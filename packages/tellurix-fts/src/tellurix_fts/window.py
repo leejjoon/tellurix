@@ -154,6 +154,9 @@ class WindowSettings:
     # base: per-line strength factors measured from observed spectra. None keeps
     # AER's strengths (docs/line_intensity_corrections.md).
     line_strength_table: Path | None = None
+    # Experimental: a tellurix.line_position.LinePositionTable, relative to base:
+    # per-line position shifts measured from observed spectra. None keeps the list's.
+    line_position_table: Path | None = None
     # Fit the telluric parameters (columns, velocity, lsf_sigma_kms) on pixels the
     # solar model calls clean, then everything else with them pinned; see
     # fit_window. A solar line deeper than clean_solar_depth below the model's
@@ -326,6 +329,7 @@ def prepare_window(settings: WindowSettings, paths: DataPaths, *, stellar_direct
         raise ValueError(f"unknown species: {', '.join(sorted(unknown))}")
     widened = {name.strip().upper() for name in settings.pressure_width_species.split(",")}
     strength_table = None if settings.line_strength_table is None else Path(base) / settings.line_strength_table
+    position_table = None if settings.line_position_table is None else Path(base) / settings.line_position_table
     databases, skipped = {}, []
     for species, molecule_id in sorted(MOLECULE_IDS.items()):
         if species not in wanted:
@@ -337,7 +341,7 @@ def prepare_window(settings: WindowSettings, paths: DataPaths, *, stellar_direct
                 line_coupling=paths.line_coupling if settings.line_coupling else None,
                 pressure_shift_table=paths.pressure_shift_table(species, settings.h2o_pressure_shift),
                 pressure_width_scale=(settings.pressure_width_scale if species in widened else 1.0),
-                line_strength_table=strength_table)
+                line_strength_table=strength_table, line_position_table=position_table)
         except ValueError as exc:
             if not str(exc).startswith(f"no {species} lines found"):
                 raise

@@ -124,6 +124,7 @@ from tellurix import (  # noqa: E402
     AER_MOLECULE_IDS, ScanIdentity, cached_scan, file_sha256, line_strength_provenance,
     load_atmosphere_csv, species_above,
 )
+from tellurix.line_position import line_position_provenance  # noqa: E402
 from tellurix_fts import arcturus_as_fts_spectrum, read_arcturus_page, read_solar_spectrum  # noqa: E402
 from tellurix_fts.flux_atlas import (  # noqa: E402
     FLUXATL_SCANS, IAG_NIR, IAG_VIS, WALLACE2011_REGIONS, read_flux_atlas,
@@ -338,6 +339,7 @@ def physics_record(root: Path, fwhm_cm1: float, accuracy_mode: str = "mt_ckd",
                    stellar_broadening: bool = False, h2o_pressure_shift: str = "aer",
                    pressure_width_scale: float = 1.0, pressure_width_species: str = "H2O,O2",
                    line_strength_table: Path | None = None,
+                   line_position_table: Path | None = None,
                    telluric_from_clean_pixels: bool = False,
                    clean_solar_depth: float = 0.01, clean_max_masked: float = 0.6,
                    clean_envelope: str = "max", vsini_kms: float = 0.0, pin=(),
@@ -384,6 +386,8 @@ def physics_record(root: Path, fwhm_cm1: float, accuracy_mode: str = "mt_ckd",
         "pressure_width_species": pressure_width_species,
         # Likewise: without these the strengths were AER's.
         **line_strength_provenance(None if line_strength_table is None else root / line_strength_table),
+        # Likewise: without these the positions were the line list's.
+        **line_position_provenance(None if line_position_table is None else root / line_position_table),
         "telluric_from_clean_pixels": bool(telluric_from_clean_pixels),
         # A record without clean_envelope used the running maximum.
         **({"clean_solar_depth": float(clean_solar_depth), "clean_max_masked": float(clean_max_masked),
@@ -412,6 +416,7 @@ def physics_of(root: Path, args) -> dict:
         pressure_width_scale=args.pressure_width_scale,
         pressure_width_species=args.pressure_width_species,
         line_strength_table=args.line_strength_table,
+        line_position_table=args.line_position_table,
         telluric_from_clean_pixels=args.telluric_from_clean_pixels,
         clean_solar_depth=args.clean_solar_depth, clean_max_masked=args.clean_max_masked,
         clean_envelope=args.clean_envelope, vsini_kms=args.vsini_kms, pin=args.pin,
@@ -527,6 +532,7 @@ def run_one(entry, args, root, scan_profile, airmass: float, spectrum) -> dict:
         lower_column_species=args.lower_column_species,
         lower_column_depth_km=args.lower_column_depth_km,
         line_strength_table=args.line_strength_table,
+        line_position_table=args.line_position_table,
         telluric_from_clean_pixels=args.telluric_from_clean_pixels,
         clean_solar_depth=args.clean_solar_depth, clean_max_masked=args.clean_max_masked,
         clean_envelope=args.clean_envelope, minimum_continuum_snr=args.minimum_snr,
@@ -787,6 +793,9 @@ def main() -> None:
     parser.add_argument("--line-strength-table", type=Path, default=None,
                         help="per-line strength factors: a packaged table's name (step3_iter1) or a "
                              "path relative to the checkout (build_line_strength_table.py); without it AER's strengths")
+    parser.add_argument("--line-position-table", type=Path, default=None,
+                        help="experimental: per-line position shifts, a path relative to the checkout "
+                             "(build_line_position_table.py); without it the line list's positions")
     parser.add_argument("--telluric-from-clean-pixels", action=argparse.BooleanOptionalAction,
                         default=False,
                         help="fit columns, velocity and lsf_sigma_kms on pixels clear of solar "

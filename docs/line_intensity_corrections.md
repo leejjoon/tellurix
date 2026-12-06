@@ -137,6 +137,80 @@ fit's mean removed. They would be carried as a position column beside the streng
 multiplier (step 1 below), with the same held-out test. A position error is invisible
 to the optical-depth ratio, which uses core sums, so it needs its own measurement.
 
+### H2O positions: a held-out table (2026-12-06)
+
+Prompted by the paper's held-out spectral-fit figure (Wallace 2011 page 13930), where the
+13947.2 cm-1 blend leaves an S-shaped residual with either strength table. Its offset is
++190 to +233 m/s (about +0.009 cm-1) in Wallace, fluxatl, the IAG atlas and Baker's
+spectra alike, while its neighbours on the page are within +-60 m/s, so it is the line
+data, not the wavelength solution (each page fits a velocity and a stretch). AER v3.9 and
+HITRAN2024 put the dominant line (13947.2623, S = 1.0e-23) at the same place to 0.5 mK and
+give it delta_air = -0.040.
+
+`scripts/measure_line_offsets.py` -> `docs/line_offsets_heldout.json` and
+`data/line_offset/held_out_wallace.npz` (git-ignored) measures every feature of the
+strength catalogue in every production fit (`tellurix_fts.line_depth`, shift-and-scale,
+page median removed), builds a table from the 1983 pair and niratl only (as the held-out
+strength table), and tests it on Wallace 2011, fluxatl, the IAG atlas and Baker. The
+correction is emulated, not refitted: the model transmission near each tabled feature is
+moved along a spline by the table's offset.
+
+- Noise per fit 56 m/s (from the same-day pair), true scatter 76 m/s. The shrunk table
+  multiplies each mean by var_true / (var_true + var_noise / n).
+- **Isolated features only.** A feature is tabled when no other feature with half its
+  S_max lies within 0.2 cm-1 (1975 of 2266). Crowded features' offsets repeat too
+  (r = 0.65-0.74 held out), but moving one alone makes its residual worse, by +75 to +91%
+  in summed squares for offsets above 100 m/s: a weak feature in a strong one's wing reads
+  the neighbour's error as its own. Those need a joint fit of the lines.
+- Held out, isolated, shrunk table:
+
+  | | Wallace 2011 | fluxatl | IAG atlas | Baker (Goettingen) |
+  |---|---|---|---|---|
+  | features | 1303 | 1293 | 1473 | 1412 |
+  | r, table vs measured | 0.84 | 0.76 | 0.78 | 0.64 |
+  | median abs offset (m/s) | 28 -> 15 | 31 -> 17 | 41 -> 29 | 33 -> 21 |
+  | local residual, sum of squares, offset 50-100 m/s | -14% | -16% | -15% | |
+  | the same, offset > 100 m/s | -22% | -17% | -24% | |
+  | pages better (page rms at T < 0.98) | 92/111 | 117/130 | 101/113 | |
+  | median page rms | 0.672 -> 0.663% | 0.650 -> 0.636% | 0.731 -> 0.721% | |
+
+- So the gain is real and transfers to another site and instrument, but it is local:
+  about a fifth of the residual at the ~180 isolated features off by 100 m/s or more
+  (0.005 cm-1 at 14000 cm-1), and 1-2% of a page's rms.
+- **Position or pressure shift, not settled.** A delta_air error would be ~1.4x larger
+  at Goettingen (0.2 km) than at Kitt Peak; the slope of the held-out offsets on the
+  table is 0.96 (Wallace), 1.06 (IAG atlas), 0.90 (Baker), raw table. But fluxatl, also
+  Kitt Peak, gives 0.74, so the instruments alone move it by 30%. No sign of the 1.4x.
+- 13947.2 is tabled from one fit (raw +181, shrunk +117 m/s): the shrink under-corrects
+  the lines with a single training measurement.
+- **Refit, Wallace 2011 (held out).** `tellurix.line_position.LinePositionTable`
+  (`--line-position-table`, off by default, SHA-256 in the run record) adds each line's
+  shift to `nu_lines` at read time; `scripts/build_line_position_table.py` spreads a
+  feature's shrunk offset over its member lines (3910 lines). Both Wallace regions refitted
+  with production settings plus the table (`data/corrected/solar/wallace2011_position_heldout`,
+  region 1 only so far: region 2 started at 13460, not production's 13450, so no page
+  matched; it is being rerun with `--v1 13450`), compared with
+  `step3_iter1` by `scripts/compare_line_position_refit.py` -> `docs/line_position_refit_wallace.json`.
+  The run records differ only in the table.
+
+  | | Wallace refit, region 1 |
+  |---|---|
+  | pages with >= 20 telluric pixels | 96; 80 rms better, 72 chi^2 better |
+  | median page rms at T < 0.98 | 0.647 -> 0.632% (-2.0%) |
+  | median reduced chi^2 change | -0.3% |
+  | local sum of squares, offset 0-50 / 50-100 / > 100 m/s | -10% / -29% / -26% |
+  | re-measured offsets, 987 features: rms | 82 -> 48 m/s |
+  | the same, median abs | 30 -> 15 m/s |
+  | slope of remaining offset on the table | 0.20 |
+
+  The refit gains more than the emulation did at the features (-29% against -14% at
+  50-100 m/s; the page sets differ, 96 against 111). Not yet explained; one candidate is
+  that the page's velocity and stretch no longer bend to the line errors. The remaining offsets still lean toward the table (slope 0.20), as expected
+  from the shrunk values. 13947.2 (region 2 page 13930, a single-page run with the
+  same settings): residual rms 2.34 -> 1.49%.
+- Next: the IAG atlas refit (another site), then a joint per-line fit for the crowded
+  features.
+
 ## Without our solar model: Baker et al. 2020's telluric spectra
 
 Every fit above divides by Payne Zero, so a shared solar-model error could pass for a

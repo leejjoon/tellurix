@@ -1,0 +1,723 @@
+{
+ "generated_by": "scripts/compare_line_position_refit.py",
+ "before": "data/corrected/solar/step3_iter1",
+ "after": "data/corrected/solar/wallace2011_position_heldout",
+ "features": "data/line_offset/held_out_wallace.npz",
+ "column": "shrunk_ms",
+ "stems": {
+  "wallace2011_reg1": {
+   "line_position_table": "held_out_wallace_lines.npz"
+  },
+  "wallace2011_reg2": {
+   "line_position_table": "held_out_wallace_lines.npz"
+  }
+ },
+ "pages": {
+  "count": 96,
+  "rms_better": 80,
+  "median_rms_before_percent": 0.6469804062386036,
+  "median_rms_after_percent": 0.6315730257863981,
+  "median_rms_change_percent": -2.0318452183125886,
+  "chi2_better": 72,
+  "median_chi2_change_percent": -0.3278377603099654
+ },
+ "local": {
+  "0-50": {
+   "features": 854,
+   "better": 0.5971896955503513,
+   "sum_sq_change": -0.10311221162696071
+  },
+  "50-100": {
+   "features": 195,
+   "better": 0.7333333333333333,
+   "sum_sq_change": -0.2938569781907131
+  },
+  "100-1e+09": {
+   "features": 105,
+   "better": 0.6476190476190476,
+   "sum_sq_change": -0.26398631454203847
+  }
+ },
+ "offsets": {
+  "features": 987,
+  "rms_before_ms": 81.56442871196086,
+  "rms_after_ms": 48.0317271898854,
+  "median_abs_before_ms": 29.548025637255204,
+  "median_abs_after_ms": 15.256956276655625,
+  "slope_after_on_table": 0.20043765645427902
+ },
+ "per_page": [
+  {
+   "page": "wallace2011_reg1_10000.npz",
+   "rms_before": 0.003898930973168751,
+   "rms_after": 0.003898925977687115,
+   "chi2_before": 4757.213779474433,
+   "chi2_after": 4757.213820206052
+  },
+  {
+   "page": "wallace2011_reg1_10030.npz",
+   "rms_before": 0.0063713943077638715,
+   "rms_after": 0.0063713943231771,
+   "chi2_before": 3494.8503799520786,
+   "chi2_after": 3494.8504016478937
+  },
+  {
+   "page": "wallace2011_reg1_10060.npz",
+   "rms_before": 0.004706143781227159,
+   "rms_after": 0.004592016578875261,
+   "chi2_before": 5681.675315458345,
+   "chi2_after": 5670.927018287104
+  },
+  {
+   "page": "wallace2011_reg1_10090.npz",
+   "rms_before": 0.005114083482881685,
+   "rms_after": 0.004982403950780067,
+   "chi2_before": 5667.338167726276,
+   "chi2_after": 5637.150371716122
+  },
+  {
+   "page": "wallace2011_reg1_10120.npz",
+   "rms_before": 0.011099057436081002,
+   "rms_after": 0.011023349787243833,
+   "chi2_before": 7842.2839838704485,
+   "chi2_after": 7797.246154597205
+  },
+  {
+   "page": "wallace2011_reg1_10150.npz",
+   "rms_before": 0.006030471084297444,
+   "rms_after": 0.005926991431826244,
+   "chi2_before": 2307.8341594858125,
+   "chi2_after": 2247.795783479883
+  },
+  {
+   "page": "wallace2011_reg1_10180.npz",
+   "rms_before": 0.007498877857877999,
+   "rms_after": 0.00737203742345119,
+   "chi2_before": 3699.975513159205,
+   "chi2_after": 3633.6424157957204
+  },
+  {
+   "page": "wallace2011_reg1_10210.npz",
+   "rms_before": 0.005943686601672277,
+   "rms_after": 0.005738651292239411,
+   "chi2_before": 4272.239981633083,
+   "chi2_after": 4181.85107307514
+  },
+  {
+   "page": "wallace2011_reg1_10240.npz",
+   "rms_before": 0.005426146170642054,
+   "rms_after": 0.005245941762480976,
+   "chi2_before": 3364.4886679156825,
+   "chi2_after": 3374.1234356276673
+  },
+  {
+   "page": "wallace2011_reg1_10270.npz",
+   "rms_before": 0.005575696193234893,
+   "rms_after": 0.005380626254722216,
+   "chi2_before": 3165.8883900335018,
+   "chi2_after": 2995.3727980224485
+  },
+  {
+   "page": "wallace2011_reg1_10300.npz",
+   "rms_before": 0.007800650459222908,
+   "rms_after": 0.007663479331942339,
+   "chi2_before": 9608.974401395959,
+   "chi2_after": 9516.552843860913
+  },
+  {
+   "page": "wallace2011_reg1_10330.npz",
+   "rms_before": 0.00600472622177698,
+   "rms_after": 0.0057172883399950435,
+   "chi2_before": 1842.1300515957216,
+   "chi2_after": 1779.79678644076
+  },
+  {
+   "page": "wallace2011_reg1_10360.npz",
+   "rms_before": 0.0067188862445263075,
+   "rms_after": 0.006359833062544354,
+   "chi2_before": 2647.8373191456762,
+   "chi2_after": 2606.5316951013087
+  },
+  {
+   "page": "wallace2011_reg1_10390.npz",
+   "rms_before": 0.006670676667796338,
+   "rms_after": 0.006425542971249792,
+   "chi2_before": 1376.8821136935264,
+   "chi2_after": 1270.832549716225
+  },
+  {
+   "page": "wallace2011_reg1_10420.npz",
+   "rms_before": 0.007976197063309905,
+   "rms_after": 0.00779560224399633,
+   "chi2_before": 1883.543134077135,
+   "chi2_after": 1863.9518920911066
+  },
+  {
+   "page": "wallace2011_reg1_10450.npz",
+   "rms_before": 0.006743337484104094,
+   "rms_after": 0.006435382738843953,
+   "chi2_before": 4019.1332153577505,
+   "chi2_after": 3970.7181274029967
+  },
+  {
+   "page": "wallace2011_reg1_10480.npz",
+   "rms_before": 0.007181851088260545,
+   "rms_after": 0.0066981595964191835,
+   "chi2_before": 1811.2116310885585,
+   "chi2_after": 1691.7008595711359
+  },
+  {
+   "page": "wallace2011_reg1_10510.npz",
+   "rms_before": 0.0072500691813334305,
+   "rms_after": 0.006955131654060169,
+   "chi2_before": 3605.472693926341,
+   "chi2_after": 3501.579732030682
+  },
+  {
+   "page": "wallace2011_reg1_10540.npz",
+   "rms_before": 0.007196689162386423,
+   "rms_after": 0.0070682813491550435,
+   "chi2_before": 1749.5888808018385,
+   "chi2_after": 1696.181265613285
+  },
+  {
+   "page": "wallace2011_reg1_10570.npz",
+   "rms_before": 0.008146123516827756,
+   "rms_after": 0.008172671378902256,
+   "chi2_before": 4689.313140395467,
+   "chi2_after": 4673.509164383507
+  },
+  {
+   "page": "wallace2011_reg1_10600.npz",
+   "rms_before": 0.01163376972972641,
+   "rms_after": 0.011527952020744182,
+   "chi2_before": 7349.628804483324,
+   "chi2_after": 7308.400307086938
+  },
+  {
+   "page": "wallace2011_reg1_10630.npz",
+   "rms_before": 0.0063107261569682735,
+   "rms_after": 0.006187066456665564,
+   "chi2_before": 2025.4714010874839,
+   "chi2_after": 1956.4807375155758
+  },
+  {
+   "page": "wallace2011_reg1_10660.npz",
+   "rms_before": 0.009052288864534632,
+   "rms_after": 0.007515498790276555,
+   "chi2_before": 3371.249162592286,
+   "chi2_after": 2793.750961704932
+  },
+  {
+   "page": "wallace2011_reg1_10690.npz",
+   "rms_before": 0.007334936721054765,
+   "rms_after": 0.007175021620047229,
+   "chi2_before": 1458.9290230978033,
+   "chi2_after": 1406.9254562757176
+  },
+  {
+   "page": "wallace2011_reg1_10720.npz",
+   "rms_before": 0.008468123393143265,
+   "rms_after": 0.00831223639773831,
+   "chi2_before": 1732.3306500474418,
+   "chi2_after": 1684.4959821473326
+  },
+  {
+   "page": "wallace2011_reg1_10750.npz",
+   "rms_before": 0.01089819879265356,
+   "rms_after": 0.009923157663961943,
+   "chi2_before": 1532.662463118928,
+   "chi2_after": 1378.2722884069537
+  },
+  {
+   "page": "wallace2011_reg1_10780.npz",
+   "rms_before": 0.006717527508103489,
+   "rms_after": 0.006457384960695536,
+   "chi2_before": 2872.53006981232,
+   "chi2_after": 2825.0132278011065
+  },
+  {
+   "page": "wallace2011_reg1_10810.npz",
+   "rms_before": 0.005663816581606184,
+   "rms_after": 0.005395647884249701,
+   "chi2_before": 7511.756289724819,
+   "chi2_after": 7433.816903564729
+  },
+  {
+   "page": "wallace2011_reg1_10840.npz",
+   "rms_before": 0.006001555915355356,
+   "rms_after": 0.005838866032077601,
+   "chi2_before": 4850.496845502309,
+   "chi2_after": 4856.671415240883
+  },
+  {
+   "page": "wallace2011_reg1_10870.npz",
+   "rms_before": 0.006723823416475849,
+   "rms_after": 0.006683097345027807,
+   "chi2_before": 2949.6419255843703,
+   "chi2_after": 2962.3436794584654
+  },
+  {
+   "page": "wallace2011_reg1_10900.npz",
+   "rms_before": 0.008509516112902902,
+   "rms_after": 0.007810690056805144,
+   "chi2_before": 3010.4482393219964,
+   "chi2_after": 2816.5698435341446
+  },
+  {
+   "page": "wallace2011_reg1_10930.npz",
+   "rms_before": 0.005896335075451751,
+   "rms_after": 0.0055549602041523915,
+   "chi2_before": 1624.2156536585571,
+   "chi2_after": 1551.4465089409016
+  },
+  {
+   "page": "wallace2011_reg1_10960.npz",
+   "rms_before": 0.012686835614868108,
+   "rms_after": 0.012405072737338235,
+   "chi2_before": 4844.798333342454,
+   "chi2_after": 4726.238127013136
+  },
+  {
+   "page": "wallace2011_reg1_10990.npz",
+   "rms_before": 0.005613429032734388,
+   "rms_after": 0.005339402311659132,
+   "chi2_before": 4296.405968685935,
+   "chi2_after": 4246.036367492658
+  },
+  {
+   "page": "wallace2011_reg1_11020.npz",
+   "rms_before": 0.005377512441012133,
+   "rms_after": 0.0052271814076358105,
+   "chi2_before": 2950.578944255456,
+   "chi2_after": 2901.346737271383
+  },
+  {
+   "page": "wallace2011_reg1_11050.npz",
+   "rms_before": 0.0095735861010556,
+   "rms_after": 0.00946308366423526,
+   "chi2_before": 3636.897213903601,
+   "chi2_after": 3591.638747928474
+  },
+  {
+   "page": "wallace2011_reg1_11080.npz",
+   "rms_before": 0.005297738766572966,
+   "rms_after": 0.005185061942034528,
+   "chi2_before": 5172.211621075665,
+   "chi2_after": 5155.730141517243
+  },
+  {
+   "page": "wallace2011_reg1_11110.npz",
+   "rms_before": 0.006949229730092308,
+   "rms_after": 0.006776341304875003,
+   "chi2_before": 2191.10800965222,
+   "chi2_after": 2150.070103372152
+  },
+  {
+   "page": "wallace2011_reg1_11140.npz",
+   "rms_before": 0.005529218266055025,
+   "rms_after": 0.004861279705323208,
+   "chi2_before": 949.5216703204574,
+   "chi2_after": 824.3332481135791
+  },
+  {
+   "page": "wallace2011_reg1_11170.npz",
+   "rms_before": 0.007866290771337561,
+   "rms_after": 0.006649563412197543,
+   "chi2_before": 5075.567331027952,
+   "chi2_after": 4907.544946589
+  },
+  {
+   "page": "wallace2011_reg1_11200.npz",
+   "rms_before": 0.0029579494928274053,
+   "rms_after": 0.0028477462607945725,
+   "chi2_before": 4798.829411966384,
+   "chi2_after": 4801.451629341305
+  },
+  {
+   "page": "wallace2011_reg1_11230.npz",
+   "rms_before": 0.002337420094727312,
+   "rms_after": 0.0022782505260979325,
+   "chi2_before": 4096.102480025883,
+   "chi2_after": 4096.767892705955
+  },
+  {
+   "page": "wallace2011_reg1_11260.npz",
+   "rms_before": 0.00346566707408473,
+   "rms_after": 0.003465678725568775,
+   "chi2_before": 5104.877515031273,
+   "chi2_after": 5104.889210657233
+  },
+  {
+   "page": "wallace2011_reg1_11290.npz",
+   "rms_before": 0.002166158631797768,
+   "rms_after": 0.00216614901516071,
+   "chi2_before": 2318.2975127624204,
+   "chi2_after": 2318.2889558335405
+  },
+  {
+   "page": "wallace2011_reg1_11320.npz",
+   "rms_before": 0.002798592949123909,
+   "rms_after": 0.00279859295168993,
+   "chi2_before": 3587.9174074914354,
+   "chi2_after": 3587.9174061720314
+  },
+  {
+   "page": "wallace2011_reg1_11350.npz",
+   "rms_before": 0.00455013917900299,
+   "rms_after": 0.004550139336244079,
+   "chi2_before": 1792.1155725747335,
+   "chi2_after": 1792.1155442546856
+  },
+  {
+   "page": "wallace2011_reg1_11620.npz",
+   "rms_before": 0.004010752133370232,
+   "rms_after": 0.004010752213430125,
+   "chi2_before": 3625.726289235107,
+   "chi2_after": 3625.726311991489
+  },
+  {
+   "page": "wallace2011_reg1_11650.npz",
+   "rms_before": 0.0030405644794026234,
+   "rms_after": 0.0030405236104933267,
+   "chi2_before": 1254.7429979708427,
+   "chi2_after": 1254.7445860301373
+  },
+  {
+   "page": "wallace2011_reg1_11680.npz",
+   "rms_before": 0.010532654228269501,
+   "rms_after": 0.01053250662970861,
+   "chi2_before": 2113.384151102231,
+   "chi2_after": 2113.384150946315
+  },
+  {
+   "page": "wallace2011_reg1_11710.npz",
+   "rms_before": 0.005238379371077292,
+   "rms_after": 0.00523837926191854,
+   "chi2_before": 738.3242558550512,
+   "chi2_after": 738.3242602025168
+  },
+  {
+   "page": "wallace2011_reg1_11740.npz",
+   "rms_before": 0.007337033534056125,
+   "rms_after": 0.007337033725036031,
+   "chi2_before": 4155.03447942668,
+   "chi2_after": 4155.034417452951
+  },
+  {
+   "page": "wallace2011_reg1_11770.npz",
+   "rms_before": 0.009130651422756358,
+   "rms_after": 0.009130649284134843,
+   "chi2_before": 12616.303174642462,
+   "chi2_after": 12616.303098705705
+  },
+  {
+   "page": "wallace2011_reg1_11800.npz",
+   "rms_before": 0.003447105999251919,
+   "rms_after": 0.0034471059806140594,
+   "chi2_before": 1283.6073194982964,
+   "chi2_after": 1283.607320353397
+  },
+  {
+   "page": "wallace2011_reg1_11830.npz",
+   "rms_before": 0.005877010462833693,
+   "rms_after": 0.0058598690078813485,
+   "chi2_before": 8952.924715964646,
+   "chi2_after": 8952.694290329653
+  },
+  {
+   "page": "wallace2011_reg1_11860.npz",
+   "rms_before": 0.008874025294213718,
+   "rms_after": 0.008582462716610789,
+   "chi2_before": 906.580145922733,
+   "chi2_after": 899.8687501780269
+  },
+  {
+   "page": "wallace2011_reg1_11890.npz",
+   "rms_before": 0.006208782650354173,
+   "rms_after": 0.006012278530829318,
+   "chi2_before": 2681.065154374102,
+   "chi2_after": 2671.091998163275
+  },
+  {
+   "page": "wallace2011_reg1_11920.npz",
+   "rms_before": 0.00763174319427514,
+   "rms_after": 0.007577217316916027,
+   "chi2_before": 671.2344371598308,
+   "chi2_after": 666.819733930542
+  },
+  {
+   "page": "wallace2011_reg1_11950.npz",
+   "rms_before": 0.006047049262978874,
+   "rms_after": 0.005544664238829097,
+   "chi2_before": 2805.1277488958517,
+   "chi2_after": 2800.3983702658616
+  },
+  {
+   "page": "wallace2011_reg1_11980.npz",
+   "rms_before": 0.010900616732440522,
+   "rms_after": 0.010492134840675663,
+   "chi2_before": 1697.265951476976,
+   "chi2_after": 1697.414189330211
+  },
+  {
+   "page": "wallace2011_reg1_12010.npz",
+   "rms_before": 0.006890893583474199,
+   "rms_after": 0.0063967596137602875,
+   "chi2_before": 1436.8896255567886,
+   "chi2_after": 1415.7300782086602
+  },
+  {
+   "page": "wallace2011_reg1_12040.npz",
+   "rms_before": 0.010461175024993151,
+   "rms_after": 0.010194896568494233,
+   "chi2_before": 1725.7478910596237,
+   "chi2_after": 1705.1163847257674
+  },
+  {
+   "page": "wallace2011_reg1_12070.npz",
+   "rms_before": 0.007625408555597269,
+   "rms_after": 0.006694064419436856,
+   "chi2_before": 2009.4081539857718,
+   "chi2_after": 1930.3198944631013
+  },
+  {
+   "page": "wallace2011_reg1_12100.npz",
+   "rms_before": 0.007620219291771353,
+   "rms_after": 0.007838616461690805,
+   "chi2_before": 619.9198699578188,
+   "chi2_after": 634.8274464115528
+  },
+  {
+   "page": "wallace2011_reg1_12130.npz",
+   "rms_before": 0.005614302311465946,
+   "rms_after": 0.0054373359968695025,
+   "chi2_before": 929.6832698454687,
+   "chi2_after": 952.7967722334754
+  },
+  {
+   "page": "wallace2011_reg1_12160.npz",
+   "rms_before": 0.007235985439575907,
+   "rms_after": 0.007223893821330236,
+   "chi2_before": 3111.8757296666345,
+   "chi2_after": 3105.609599957704
+  },
+  {
+   "page": "wallace2011_reg1_12190.npz",
+   "rms_before": 0.005958338958888804,
+   "rms_after": 0.005921354913345158,
+   "chi2_before": 5524.083969422017,
+   "chi2_after": 5517.74071381016
+  },
+  {
+   "page": "wallace2011_reg1_12220.npz",
+   "rms_before": 0.006060774340505809,
+   "rms_after": 0.005886657230102928,
+   "chi2_before": 650.1043742275788,
+   "chi2_after": 636.375811306621
+  },
+  {
+   "page": "wallace2011_reg1_12250.npz",
+   "rms_before": 0.006074483421298124,
+   "rms_after": 0.005823472821127176,
+   "chi2_before": 730.2650405001466,
+   "chi2_after": 716.0959062847066
+  },
+  {
+   "page": "wallace2011_reg1_12280.npz",
+   "rms_before": 0.007541354956566802,
+   "rms_after": 0.006271627453183608,
+   "chi2_before": 326.1783270948714,
+   "chi2_after": 264.01708391486153
+  },
+  {
+   "page": "wallace2011_reg1_12310.npz",
+   "rms_before": 0.005507457135301148,
+   "rms_after": 0.005246920775915021,
+   "chi2_before": 294.50041011826596,
+   "chi2_after": 288.4474349271678
+  },
+  {
+   "page": "wallace2011_reg1_12340.npz",
+   "rms_before": 0.009215699244878103,
+   "rms_after": 0.00887176079972716,
+   "chi2_before": 3816.650383882481,
+   "chi2_after": 3835.7590164191047
+  },
+  {
+   "page": "wallace2011_reg1_12370.npz",
+   "rms_before": 0.0068924392875786104,
+   "rms_after": 0.006391319873899143,
+   "chi2_before": 2349.8348727482703,
+   "chi2_after": 2351.709186632541
+  },
+  {
+   "page": "wallace2011_reg1_12400.npz",
+   "rms_before": 0.014634998740060648,
+   "rms_after": 0.01444031049409751,
+   "chi2_before": 1994.9997356274478,
+   "chi2_after": 1980.9301335995897
+  },
+  {
+   "page": "wallace2011_reg1_12430.npz",
+   "rms_before": 0.004578493645968755,
+   "rms_after": 0.0044518633781010335,
+   "chi2_before": 628.6004143993624,
+   "chi2_after": 623.3527985243813
+  },
+  {
+   "page": "wallace2011_reg1_12460.npz",
+   "rms_before": 0.009814404706045703,
+   "rms_after": 0.008199972923008919,
+   "chi2_before": 506.0405604834958,
+   "chi2_after": 437.21820116558956
+  },
+  {
+   "page": "wallace2011_reg1_12490.npz",
+   "rms_before": 0.007455355273639141,
+   "rms_after": 0.00745109377596916,
+   "chi2_before": 6233.533318701172,
+   "chi2_after": 6233.507641247923
+  },
+  {
+   "page": "wallace2011_reg1_12520.npz",
+   "rms_before": 0.003749386594468687,
+   "rms_after": 0.003670492967074311,
+   "chi2_before": 318.06051423385384,
+   "chi2_after": 317.34473620660697
+  },
+  {
+   "page": "wallace2011_reg1_12550.npz",
+   "rms_before": 0.003933954387550032,
+   "rms_after": 0.003674828421760553,
+   "chi2_before": 415.4965501203554,
+   "chi2_after": 406.11757180799117
+  },
+  {
+   "page": "wallace2011_reg1_12580.npz",
+   "rms_before": 0.008413094455048556,
+   "rms_after": 0.008413114192707072,
+   "chi2_before": 3081.563563849232,
+   "chi2_after": 3081.570898144262
+  },
+  {
+   "page": "wallace2011_reg1_12610.npz",
+   "rms_before": 0.005538007733055166,
+   "rms_after": 0.005255439054709152,
+   "chi2_before": 1861.956486135655,
+   "chi2_after": 1850.993195928198
+  },
+  {
+   "page": "wallace2011_reg1_12640.npz",
+   "rms_before": 0.005584424011079604,
+   "rms_after": 0.005624118574161579,
+   "chi2_before": 185.4648441720607,
+   "chi2_after": 187.65577939486894
+  },
+  {
+   "page": "wallace2011_reg1_12670.npz",
+   "rms_before": 0.009156489757172624,
+   "rms_after": 0.009066534402606304,
+   "chi2_before": 3602.2546726991322,
+   "chi2_after": 3598.3426249919057
+  },
+  {
+   "page": "wallace2011_reg1_12700.npz",
+   "rms_before": 0.005868873347119163,
+   "rms_after": 0.005868872506698499,
+   "chi2_before": 1434.0984713430928,
+   "chi2_after": 1434.0980810755018
+  },
+  {
+   "page": "wallace2011_reg1_12730.npz",
+   "rms_before": 0.005341840131380401,
+   "rms_after": 0.005341841466215072,
+   "chi2_before": 4515.338338754626,
+   "chi2_after": 4515.338312560707
+  },
+  {
+   "page": "wallace2011_reg1_12910.npz",
+   "rms_before": 0.0024271691959535805,
+   "rms_after": 0.0024271691959450847,
+   "chi2_before": 464.03167130644766,
+   "chi2_after": 464.0316713037467
+  },
+  {
+   "page": "wallace2011_reg1_12940.npz",
+   "rms_before": 0.005186989216594051,
+   "rms_after": 0.005186989217603037,
+   "chi2_before": 5950.941063156654,
+   "chi2_after": 5950.941084473603
+  },
+  {
+   "page": "wallace2011_reg1_12970.npz",
+   "rms_before": 0.004884551426031148,
+   "rms_after": 0.004884548492002103,
+   "chi2_before": 3064.816395279172,
+   "chi2_after": 3064.8162137706254
+  },
+  {
+   "page": "wallace2011_reg1_13000.npz",
+   "rms_before": 0.006140139710822353,
+   "rms_after": 0.00614013667951738,
+   "chi2_before": 2277.2541771536803,
+   "chi2_after": 2277.254129809356
+  },
+  {
+   "page": "wallace2011_reg1_13030.npz",
+   "rms_before": 0.0038404047253000296,
+   "rms_after": 0.0038404046742618854,
+   "chi2_before": 1186.2463255383316,
+   "chi2_after": 1186.2465713306958
+  },
+  {
+   "page": "wallace2011_reg1_13060.npz",
+   "rms_before": 0.009305117694979142,
+   "rms_after": 0.009305121063848315,
+   "chi2_before": 1184.2652795132412,
+   "chi2_after": 1184.265411764238
+  },
+  {
+   "page": "wallace2011_reg1_13090.npz",
+   "rms_before": 0.0058051091695383635,
+   "rms_after": 0.005805097351638528,
+   "chi2_before": 323.05550280803743,
+   "chi2_after": 323.0551376488394
+  },
+  {
+   "page": "wallace2011_reg1_13120.npz",
+   "rms_before": 0.00827120860697158,
+   "rms_after": 0.008271129088313414,
+   "chi2_before": 2194.7041044778753,
+   "chi2_after": 2194.703896618287
+  },
+  {
+   "page": "wallace2011_reg1_13150.npz",
+   "rms_before": 0.01048698735993647,
+   "rms_after": 0.010486992875342497,
+   "chi2_before": 1166.4897071158723,
+   "chi2_after": 1166.489160808652
+  },
+  {
+   "page": "wallace2011_reg1_13420.npz",
+   "rms_before": 0.00803397157202695,
+   "rms_after": 0.008033934075422081,
+   "chi2_before": 3765.219178065485,
+   "chi2_after": 3765.2321615435326
+  },
+  {
+   "page": "wallace2011_reg1_13450.npz",
+   "rms_before": 0.0065682138170082005,
+   "rms_after": 0.006568217530169547,
+   "chi2_before": 2710.4597943682725,
+   "chi2_after": 2710.458676844107
+  },
+  {
+   "page": "wallace2011_reg1_13480.npz",
+   "rms_before": 0.008785749581664313,
+   "rms_after": 0.008785749980653117,
+   "chi2_before": 3658.0387529912346,
+   "chi2_after": 3658.039639768204
+  }
+ ]
+}
