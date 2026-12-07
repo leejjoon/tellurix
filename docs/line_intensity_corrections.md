@@ -308,6 +308,74 @@ held-out ones; what it gives is the cost of resolution (control against native j
 Open: the ESPRESSO control holds no O2 features (pages 13110-13170 are fitted; not
 looked into, possibly saturated at air mass 5.37).
 
+### H2O positions against HITRAN2024 and its uncertainty codes (2026-12-07)
+
+The fits take H2O positions from AER v3.9, which are HITRAN2020's (the file's header:
+"SOURCE FILE FROM HITRAN 2020", no position changes listed), and air shifts from
+HITRAN2024 (`--h2o-pressure-shift hitran`, the default). `scripts/compare_hitran2024_positions.py`
+-> `docs/hitran2024_position_check.json` matches every AER line in the tabled features
+to HITRAN2024 (isotopologue, position, lower-state energy; 1964 of 1975 features fully
+matched) and asks two things.
+
+- **Does HITRAN2024 move the lines where the offsets say?** No. Its moves over the
+  tabled features are 15 m/s rms against offsets of 82 m/s rms; correlation 0.10, and
+  subtracting the moves leaves the rms unchanged (81.5 -> 81.5 m/s). On the 562
+  features moved by more than 10 m/s: r 0.20. ESPRESSO: r -0.02.
+- **Are the offsets within HITRAN's stated position uncertainty?** HITRAN's codes for
+  position and air shift are absolute, in cm-1 (hitran.org/docs/uncertainties: code 4
+  is 1e-4 to 1e-3, code 5 is 1e-5 to 1e-4, code 3 is 1e-3 to 1e-2). The strongest line
+  of 1362 tabled features has position code 4 and of 473 code 5; of 1528, air-shift code
+  3. The part of the offset ESPRESSO shares with the table (sqrt of the mean product,
+  free of either's own noise):
+
+  | position code of the strongest line | features | r | shared offset rms | largest error the code allows |
+  |---|---|---|---|---|
+  | 4 | 73 | 0.90 | 49 m/s | 22 m/s |
+  | 5 | 58 | 0.81 | 33 m/s | 2.2 m/s |
+
+  The offsets do not shrink with a tighter position code (the shrunk table: 57 m/s rms
+  for code 4, 70 for code 5), and on code-5 lines they are 15x what the code allows.
+  An air-shift error within code 3 (up to 0.01 cm-1/atm, times an effective pressure of
+  roughly 0.6-0.8 atm) allows up to ~150-200 m/s at these wavenumbers, so the offsets
+  fit inside the stated shift uncertainty and not inside the stated position one. (The
+  ESPRESSO control, j83_2, is one of the table's training fits, so its shared offset is
+  not noise-free and is not used here.)
+
+What this does and does not settle: the stated uncertainties favour the pressure shift
+(or another pressure-dependent line-shape term) over the position, unless HITRAN's
+position codes are optimistic by an order of magnitude for these lines. Not ruled out:
+an error common to the model at a feature but neither position nor shift -- unlisted
+weak lines in the blend, line mixing, or a line-shape asymmetry -- which ESPRESSO and
+Kitt Peak would share.
+
+What the HITRAN2024 paper says (Gordon et al. 2026, JQSRT 353, 109807, section 2.1.1,
+read from the publisher's PDF):
+
+- *Positions* are empirical: "In HITRAN2024, the CW2024 line positions and assignments
+  were employed whenever possible, except for the 6600-7500 cm-1 region, where an updated
+  version of W2024 [44] was used" -- W2024 being the new MARVEL analysis of measured
+  transitions. HITRAN2020's positions were W2020's, but "a large percentage of the lines
+  in HITRAN2020 that had line positions attributed to the W2020 MARVEL ... line list [36]
+  deviated slightly from the line positions in the original W2020 work. This was fixed
+  in the 2022 update." AER v3.9's H2O was downloaded in Nov 2021, before that update;
+  the edition difference above (15 m/s rms, r 0.10 with the offsets) is that fix and the
+  W2024 revision together, and neither tracks the offsets.
+- *Air shifts* in the near-IR and visible are the weaker parameter: HITRAN2020's from the
+  prediction routine of Vispoel et al. 2020 [33] "were found to have errors for certain
+  bands (especially those that involved bending vibrations)", found from TCCON spectra;
+  HITRAN2024's procedure "was more heavily based on the ATM24 line list [56]" (Toon
+  2024), which combines HITRAN data "with ad hoc fixes that are designed to minimize
+  residuals in atmospheric spectra", with "an improved prediction routine" above
+  15 000 cm-1.
+
+So the list's positions rest on measured energy levels, its near-IR shifts partly on
+predictions and fits to atmospheric spectra -- consistent with the codes. A caution of
+ours, not the paper's: an ad hoc shift tuned on ground-based atmospheric
+spectra absorbs whatever fixed position error sat under it at that site's pressure, so
+ATM24-based shifts and our offsets are not independent of each other's
+interpretation. The paper does not list what reference codes 83 (1920 features) and 80
+(54) denote.
+
 ## Without our solar model: Baker et al. 2020's telluric spectra
 
 Every fit above divides by Payne Zero, so a shared solar-model error could pass for a
