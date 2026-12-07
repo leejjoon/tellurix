@@ -231,6 +231,83 @@ moved along a spline by the table's offset.
 - Next: a joint per-line fit for the crowded features; a table from all fits for
   production use.
 
+### H2O positions at high altitude: an echelle pilot (2026-12-07)
+
+A position error is the same at every site; a pressure-shift error scales with pressure.
+The table was measured at Kitt Peak (~790 hPa), so a pressure-shift error predicts a slope
+on the table of ~0.94 at Paranal (744 hPa) and ~0.78 at Maunakea (617 hPa); a position
+error predicts the Kitt Peak slope at both. Archival echelle time series of line-free
+stars give such sites (`scripts/survey_telluric_sequences.py` ->
+`docs/telluric_sequence_survey.csv`: 864 sequences, 125 on stars with Teff >= 6800 K or
+v sin i >= 60 km/s). Two nights were fitted:
+
+- **Paranal, ESPRESSO, zeta Oph, 2024-06-10** (night 60471; UHR, R 190000; 516 frames).
+  `scripts/prepare_espresso_sequence.py`: 8 groups of 20 consecutive frames, air mass
+  1.03-2.88, 744 hPa, IWV 1.6-2.3 mm; each frame's S1D taken back from the barycentric
+  to the observatory frame with its own BERV before co-adding; pixels one frame alone
+  has wrong replaced by the group median. 6400-7900 A (12660-15600 cm-1).
+- **Maunakea, SPIRou, WASP-33, 2024-09-22** (night 60575; 26 frames, 4 groups of 6,
+  air mass 1.05-1.64, 617 hPa). `scripts/prepare_spirou_sequence.py`: APERO e.fits
+  orders 0-11 (8700-10460 cm-1), observer frame, co-added pixel by pixel, divided by the
+  blaze. KPF (KELT-9, Maunakea) was the first choice; KOA serves no level 1 products
+  for those nights.
+
+Both were fitted page by page (`scripts/run_echelle_fits.py` -> `fit_fts_batch.py
+--echelle`: Gaussian LSF of free width, flat source, the ERA5 profile nearest each
+group's mid-time, the production line-strength table). Known-answer checks: the fitted
+telluric velocity is ~0 (+0.011 km/s ESPRESSO, -0.002 km/s SPIRou), and on the ESPRESSO
+13930 page 13947.25 comes out at +201 m/s from the page median, the others within
++-28 m/s.
+
+Offsets were then measured as for the held-out FTS sets (`scripts/measure_echelle_offsets.py`
+-> `docs/echelle_position_offsets.json`), with windows widened to 0.12/0.25 cm-1 for
+SPIRou's sampling. Resolution itself pulls a slope, so each site is set against a
+control: the Kitt Peak spectrum j83_2 (air mass 5.37) degraded to the echelle's R and
+sampling (`scripts/degrade_fts_to_echelle.py`, no noise added) and fitted the same way.
+j83_2 is one of the table's training fits, so the control's slopes on the table are not
+held-out ones; what it gives is the cost of resolution (control against native j83_2).
+
+| | ESPRESSO, Paranal | SPIRou, Maunakea |
+|---|---|---|
+| groups; per-feature scatter between groups | 8; 6.7 m/s | 4; 38 m/s |
+| tabled features; r with the table | 132; 0.88 | 218; 0.08 |
+| slope on the raw table (68%) | 0.88 (0.77-0.96) | 0.09 (-0.03-0.23) |
+| slope on the shrunk table | 1.14 (1.01-1.25) | 0.13 |
+| rms before -> after subtracting the table | 46 -> 23 m/s | 142 -> 186 m/s |
+| control against native j83_2: r; a on b / 1/(b on a) / rms ratio | 0.90; 1.01 / 1.23 / 1.11 | 0.54; 0.84 / 2.88 / 1.56 |
+| site against control: features; r | 129; 0.88 | 148; -0.02 |
+| site against control: a on b / 1/(b on a) / rms ratio | 0.85 / 1.11 / 0.97 | -- |
+| O2 features (null) | 15, rms 8 m/s | none measured |
+
+- **Paranal reproduces the table** at another site and instrument: r 0.88, and
+  subtracting the table halves the rms (46 -> 23 m/s); the groups agree to 7 m/s. ESPRESSO's
+  resolution costs little (control against native: r 0.90).
+- **Paranal cannot tell position from pressure shift.** The three estimates of the scale
+  against the control (0.85, 1.11, 0.97) bracket both predictions, 0.94 and 1; the
+  one-way slope alone (0.85) would have suggested otherwise. A 6% difference needs a
+  scale known to a few per cent, which r 0.88 does not give, and the same-site FTS sets
+  already differ by 0.2 (Wallace 0.96, fluxatl 0.74).
+- **SPIRou does not measure the offsets.** Its offsets do not follow the table (r 0.08)
+  nor the degraded Kitt Peak spectrum at the same resolution (r -0.02), though they
+  repeat between groups. Two reasons, both measured:
+  - *The method at this resolution:* even the noiseless degraded control follows native
+    j83_2 only at r 0.54 (and native j83_2 measured with the wide windows follows its own
+    narrow-window offsets at r 0.59 on the table): at R ~60k most features blend.
+  - *The instrument:* a feature measured in two neighbouring orders of one group differs
+    by 174 m/s rms, against 193 m/s rms in each (337 pairs, r 0.59), so most of the
+    SPIRou offset is order-dependent -- extraction or wavelength solution, not sky.
+    Restricting to features with large table offsets (|table| >= 100 m/s, 31) raises r
+    with the table only to 0.34.
+  Stellar lines (WASP-33 is a pulsating A star, v sin i ~90 km/s) are not tested.
+- **What would decide it:** a high-pressure-contrast site at ESPRESSO-like resolution
+  and order-independent calibration: KPF at Maunakea if KOA serves level 1 (0.78
+  against 1 is a 22% difference, within reach at r ~0.9; 0.94 against 1 is not). The
+  other side of Kitt Peak, Goettingen, at higher pressure, is the held-out IAG and
+  Baker sets above.
+
+Open: the ESPRESSO control holds no O2 features (pages 13110-13170 are fitted; not
+looked into, possibly saturated at air mass 5.37).
+
 ## Without our solar model: Baker et al. 2020's telluric spectra
 
 Every fit above divides by Payne Zero, so a shared solar-model error could pass for a

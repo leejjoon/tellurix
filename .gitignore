@@ -74,3 +74,13 @@ paper/_site/
 paper/.quarto/
 paper/index_files/
 paper/index.html
+
+# Echelle time series for the high-altitude position test: ESO Phase 3 ESPRESSO
+# products, CADC SPIRou frames and KOA KPF frames (scripts/prepare_espresso_sequence.py,
+# scripts/prepare_spirou_sequence.py), the co-adds
+# built from them, and the raw archive listings scripts/survey_telluric_sequences.py
+# fetches. Its compact table is docs/telluric_sequence_survey.csv.
+data/espresso/
+data/spirou/
+data/kpf/
+data/archive_survey/

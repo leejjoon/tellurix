@@ -129,7 +129,7 @@ from tellurix_fts import arcturus_as_fts_spectrum, read_arcturus_page, read_sola
 from tellurix_fts.flux_atlas import (  # noqa: E402
     FLUXATL_SCANS, IAG_NIR, IAG_VIS, WALLACE2011_REGIONS, read_flux_atlas,
 )
-from tellurix_fts.nso import MEASURED_FWHM_CM1, is_atlas_page, window_continuum_snr  # noqa: E402
+from tellurix_fts.nso import FTSSpectrum, MEASURED_FWHM_CM1, is_atlas_page, window_continuum_snr  # noqa: E402
 
 from tellurix.download import DataPaths  # noqa: E402
 from tellurix_fts.window import WindowSettings, fit_window  # noqa: E402
@@ -170,6 +170,26 @@ PHYSICS = {
 }
 
 
+def read_echelle_coadd(path: Path) -> FTSSpectrum:
+    """An echelle co-add (scripts/prepare_espresso_sequence.py) in the shape the FTS fit reads.
+
+    Experimental, for the high-altitude position test. The co-add is already in the
+    telluric frame and in vacuum wavenumber; what it shares with an FTS spectrum is only
+    what the window fit consumes: the grid, the flux and the air mass.
+    """
+
+    with np.load(path) as data:
+        nu, flux = np.asarray(data["wavenumber_vacuum_cm1"]), np.asarray(data["flux"])
+        return FTSSpectrum(
+            path=path, sha256=file_sha256(path), source_name=f"echelle co-add {path.name}",
+            comment=f"MJD {float(data['mjd_start']):.5f}-{float(data['mjd_stop']):.5f}",
+            date_mst="", julian_day=0, universal_time_start="", universal_time_stop="",
+            airmass_start=float(data["airmass_start"]), airmass_stop=float(data["airmass_stop"]),
+            stated_resolution_cm1=float(np.median(nu)) / float(data["resolving_power"]),
+            transform_samples=0, point_of_center=0, wavenumber_vacuum_cm1=nu, flux=flux,
+            grid_residual_cm1=0.0)
+
+
 def window_edges(spectrum, v1: float, v2: float, width_cm1: float,
                  minimum_snr: float) -> list[dict]:
     """Tile the requested range, keeping only windows the file actually measured.
@@ -184,7 +204,8 @@ def window_edges(spectrum, v1: float, v2: float, width_cm1: float,
     edges = np.arange(v1, v2 + 0.5 * width_cm1, width_cm1)
     windows = []
     for lo, hi in zip(edges[:-1], edges[1:]):
-        inside = (nu >= lo) & (nu < hi)
+        # An echelle co-add leaves NaN where a frame flagged a pixel; FTS files have none.
+        inside = (nu >= lo) & (nu < hi) & np.isfinite(spectrum.flux)
         if inside.sum() < 100:
             continue
         snr = window_continuum_snr(spectrum.flux[inside])
@@ -302,7 +323,8 @@ def input_hashes(root: Path, args, spectrum, species) -> dict:
     for epoch, path in sorted((getattr(args, "epoch_profiles", None) or {}).items()):
         entries[f"profile_{epoch}"] = str(root / path)
         entries[f"profile_{epoch}_sha256"] = file_sha256(root / path)
-    if getattr(args, "stellar", None) is not None:
+    # "flat" and "auto" name no file: the flat source, or the Payne Zero band for each window.
+    if getattr(args, "stellar", None) is not None and str(args.stellar) not in ("flat", "auto"):
         entries["stellar"] = str(root / args.stellar)
         entries["stellar_sha256"] = file_sha256(root / args.stellar)
     if getattr(args, "coadd", None):
@@ -344,7 +366,8 @@ def physics_record(root: Path, fwhm_cm1: float, accuracy_mode: str = "mt_ckd",
                    clean_solar_depth: float = 0.01, clean_max_masked: float = 0.6,
                    clean_envelope: str = "max", vsini_kms: float = 0.0, pin=(),
                    coadd: Path | None = None, arcturus: dict | None = None,
-                   lower_column_species: str = "", lower_column_depth_km: float = 1.0) -> dict:
+                   lower_column_species: str = "", lower_column_depth_km: float = 1.0,
+                   echelle: dict | None = None) -> dict:
     """What produced these numbers: the fixed physics and the code that ran it.
 
     The hashes of this driver and of the module that fits, because this one
@@ -368,6 +391,8 @@ def physics_record(root: Path, fwhm_cm1: float, accuracy_mode: str = "mt_ckd",
         # The Arcturus atlas holds R, not the FWHM, fixed: each window's sinc is
         # sinc_resolving_power at its centre, so no one FWHM describes the run.
         **(arcturus or {}),
+        # An echelle co-add: a Gaussian LSF at a fixed R, a flat source, no sinc.
+        **(echelle or {}),
         # Disc centre is fitted at 0; a flux atlas carries the Sun's rotation.
         "vsini_kms": float(vsini_kms),
         "accuracy_mode": accuracy_mode,
@@ -422,7 +447,10 @@ def physics_of(root: Path, args) -> dict:
         clean_envelope=args.clean_envelope, vsini_kms=args.vsini_kms, pin=args.pin,
         coadd=args.coadd, arcturus=arcturus_physics(args),
         lower_column_species=args.lower_column_species,
-        lower_column_depth_km=args.lower_column_depth_km)
+        lower_column_depth_km=args.lower_column_depth_km,
+        echelle=({"instrument": "Gaussian LSF (echelle)", "resolving_power": float(args.resolving_power),
+                  "stellar": str(args.stellar), "fwhm_cm1": 0.0}
+                 if getattr(args, "echelle", None) is not None else None))
 
 
 def arcturus_physics(args) -> dict | None:
@@ -524,7 +552,7 @@ def run_one(entry, args, root, scan_profile, airmass: float, spectrum) -> dict:
         continuum_degree=args.continuum_degree, stages=PHYSICS["stages"], pin=tuple(args.pin),
         # A co-add's nodes carry the geometry; --airmass then sets only the species cut.
         zenith_angle_deg=None if args.coadd else args.zenith_angle_deg,
-        accuracy_mode=args.accuracy_mode, correction=None, gaussian_ils=False,
+        accuracy_mode=args.accuracy_mode, correction=None, gaussian_ils=args.echelle is not None,
         o2_cia=args.o2_cia, line_coupling=args.line_coupling,
         stellar_broadening=args.stellar_broadening, h2o_pressure_shift=args.h2o_pressure_shift,
         pressure_width_scale=args.pressure_width_scale,
@@ -814,6 +842,11 @@ def main() -> None:
                         help="a co-add description (scripts/make_iag_coadd.py), relative to the "
                              "checkout: fit the spectrum as a mean over several atmospheres "
                              "(tellurix.CoaddedTelluricModel); --airmass then sets only the species cut")
+    parser.add_argument("--echelle", type=Path, default=None,
+                        help="experimental: an echelle co-add npz (scripts/prepare_espresso_sequence.py) instead of "
+                             "--spectrum, fitted with a Gaussian LSF at --resolving-power and, by default, a flat source")
+    parser.add_argument("--resolving-power", type=float, default=None,
+                        help="--echelle: R of the Gaussian LSF; each window's grid is sized from it at its centre")
     parser.add_argument("--accuracy-mode", choices=("mt_ckd", "fast"), default="mt_ckd",
                         help="'fast' drops the water continuum: only for windows past the end "
                              "of the MT_CKD table at 20000 cm-1, and as its own run with its "
@@ -905,6 +938,19 @@ def main() -> None:
             args.airmass = region["airmass"]
         if args.fwhm_cm1 == MEASURED_FWHM_CM1:
             args.fwhm_cm1 = region["fwhm_cm1"]
+    elif args.echelle is not None:
+        if args.spectrum is not None:
+            raise SystemExit("pass --spectrum or --echelle, not both")
+        if args.resolving_power is None:
+            raise SystemExit("--echelle needs --resolving-power")
+        args.spectrum = args.echelle
+        args.window_stem = args.echelle.stem
+        args.stellar = Path("flat") if args.stellar is None else args.stellar
+        args.echelle_spectrum = read_echelle_coadd(root / args.echelle)
+        nu = args.echelle_spectrum.wavenumber_vacuum_cm1
+        # The run's nominal FWHM, for the species scan and the record; each window's own
+        # follows from its centre (below).
+        args.fwhm_cm1 = float(np.median(nu)) / args.resolving_power
     elif args.fluxatl is not None:
         if args.spectrum is not None:
             raise SystemExit("pass --spectrum or --fluxatl, not both")
@@ -984,6 +1030,14 @@ def main() -> None:
         spectrum = run_identity(spectra)
         if args.zenith_angle_deg is None:
             raise SystemExit("an atlas page records no air mass; pass --airmass or --zenith-angle-deg")
+    elif args.echelle is not None:
+        spectrum = args.echelle_spectrum
+        spectra = {str(args.spectrum): spectrum}
+        nu = spectrum.wavenumber_vacuum_cm1
+        jobs = window_edges(spectrum, float(np.ceil(nu.min() / 10.0) * 10.0) if args.v1 is None else args.v1,
+                            float(nu.max()) if args.v2 is None else args.v2, args.window_cm1, args.minimum_snr)
+        for entry in jobs:
+            entry["fwhm_cm1"] = 0.5 * (entry["v1"] + entry["v2"]) / args.resolving_power
     else:
         if region is not None:
             # The whole file: the atlas's region edges are where its good data

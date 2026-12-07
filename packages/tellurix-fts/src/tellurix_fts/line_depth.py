@@ -76,7 +76,8 @@ def cluster_features(lines: dict) -> list[dict]:
 
 
 def feature_measurements(nu, observed, model, solar, mask, centres, *, clean=None,
-                         solar_clean: float = 0.97, edge_pixels: int = 10):
+                         solar_clean: float = 0.97, edge_pixels: int = 10,
+                         core_cm1: float = CORE_CM1, shift_cm1: float = SHIFT_CM1):
     """``{feature index: (tau ratio, peak model tau, offset m/s)}``.
 
     ``observed``, ``model`` and ``solar`` are over the continuum and on ascending
@@ -86,6 +87,10 @@ def feature_measurements(nu, observed, model, solar, mask, centres, *, clean=Non
     ``SHIFT_CM1``, as a velocity: positive puts the observed line at higher
     wavenumber. A centroid over a window fixed on the model's centre is pulled
     toward that centre, and read offsets 3-5x too small.
+
+    ``core_cm1`` and ``shift_cm1`` are sized for the FTS spectra, whose samples are
+    0.01 cm-1 apart; an echelle spectrum at R ~70,000 samples every 0.06 cm-1 and
+    needs both widened to hold MIN_PIXELS.
     """
 
     nu = np.asarray(nu, dtype=float)
@@ -103,10 +108,10 @@ def feature_measurements(nu, observed, model, solar, mask, centres, *, clean=Non
     out = {}
     inside = (centres > nu[edge_pixels]) & (centres < nu[-edge_pixels])
     for i in np.where(inside)[0]:
-        core = (np.abs(nu - centres[i]) < CORE_CM1) & good
+        core = (np.abs(nu - centres[i]) < core_cm1) & good
         if core.sum() < MIN_PIXELS:
             continue
-        near = (np.abs(nu - centres[i]) < SHIFT_CM1) & usable
+        near = (np.abs(nu - centres[i]) < shift_cm1) & usable
         offset = shift_and_scale(spline, nu[near], transmitted_observed[near])[0]
         out[int(i)] = (float(tau_observed[core].sum() / tau_model[core].sum()),
                        float(tau_model[core].max()),
