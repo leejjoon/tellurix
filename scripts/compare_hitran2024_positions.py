@@ -20,11 +20,18 @@ echelle set, the part of the offset it shares with the table (sqrt of the mean p
 free of either's independent noise) is set against the position error the code allows:
 if the offsets are position errors, lines with a tighter code should show smaller ones.
 
+With ``--atm``, the same for G. Toon's ATM H2O list (mark4sun.jpl.nasa.gov/toon/linelist;
+HITRAN2024's near-IR air shifts are "more heavily based on" ATM24, the 2024-06-20 list
+there): its positions against AER's, and its air shifts against
+HITRAN2024's (which the fits use), as m/s per atm -- an offset's slope on that is the
+effective pressure at which ATM's shift would explain it.
+
 Sets compared: the table (raw), and any echelle set of docs/echelle_position_offsets.json.
 
     UV_CACHE_DIR=.uv-cache uv run python scripts/compare_hitran2024_positions.py \\
         --table data/line_offset/held_out_wallace.npz \\
         --echelle docs/echelle_position_offsets.json:espresso_zetoph \\
+        --atm data/databases/atm/HITRAN_gas_numbering_atm_20240620.161.gz \\
         --output docs/hitran2024_position_check.json
 """
 
@@ -33,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 
 import numpy as np
@@ -47,23 +55,48 @@ H2O_PAR = ROOT / "data/databases/hitran/h2o_par"
 AER_H2O = AER / "01_H2O/01_H2O"
 
 
+def read_records(lines, lo: float, hi: float):
+    """H2O records of a 160-character HITRAN-format list in [lo, hi]: the compare_o2_hitran
+    columns, plus ierr and iref."""
+    rows, codes = [], []
+    for line in lines:
+        if len(line.rstrip("\n")) < 145 or line[:2].strip() != "1":
+            continue
+        nu = float(line[3:15])
+        if not lo <= nu <= hi:
+            continue
+        # ATM 2024 writes Fortran exponents without the E (" 7.7000-26").
+        f = lambda s, e: float(re.sub(r"(?<=\d)([+-]\d+)$", r"E\1", line[s:e].strip()))
+        rows.append((int(line[2]), nu, f(15, 25), f(35, 40), f(40, 45), f(45, 55), f(55, 59), f(59, 67)))
+        codes.append((line[127:133], line[133:145]))
+    return np.array(rows), codes
+
+
 def read_hitran(lo: float, hi: float):
-    """HITRAN2024 H2O records in [lo, hi]: the compare_o2_hitran columns, plus ierr and iref."""
+    """HITRAN2024 (data/databases/hitran/h2o_par, tellurix-download-data hitran-h2o)."""
     rows, codes = [], []
     for path in sorted(H2O_PAR.glob("H2O_*.par")):
         a, b = (float(x) for x in path.stem.split("_")[1:3])
         if b < lo or a > hi:
             continue
-        for line in open(path):
-            if len(line.rstrip("\n")) < 145 or line[:2].strip() != "1":
-                continue
-            nu = float(line[3:15])
-            if not lo <= nu <= hi:
-                continue
-            f = lambda s, e: float(line[s:e])
-            rows.append((int(line[2]), nu, f(15, 25), f(35, 40), f(40, 45), f(45, 55), f(55, 59), f(59, 67)))
-            codes.append((line[127:133], line[133:145]))
-    return np.array(rows), codes
+        with open(path) as handle:
+            r, c = read_records(handle, lo, hi)
+        if len(r):
+            rows.append(r)
+            codes += c
+    return np.concatenate(rows), codes
+
+
+def shift_statistics(table: np.ndarray, per_atm: np.ndarray) -> dict:
+    """The offset against a shift difference expressed as m/s per atm: the slope is the
+    effective pressure (atm) at which that shift difference would explain the offset."""
+    keep = np.isfinite(table) & np.isfinite(per_atm) & (per_atm != 0.0)
+    t, d = table[keep], per_atm[keep]
+    slope = float(t @ d / (d @ d))
+    return {"features": int(keep.sum()), "rms_shift_difference_ms_per_atm": float(np.sqrt(np.mean(d ** 2))),
+            "correlation": float(np.corrcoef(t, d)[0, 1]), "slope_atm": slope,
+            "rms_offset_ms": float(np.sqrt(np.mean(t ** 2))),
+            "rms_after_ms": float(np.sqrt(np.mean((t - slope * d) ** 2)))}
 
 
 def statistics(table: np.ndarray, move: np.ndarray) -> dict:
@@ -98,6 +131,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--table", type=Path, required=True)
     parser.add_argument("--echelle", nargs="*", default=[], metavar="JSON:SET")
+    parser.add_argument("--atm", type=Path, default=None,
+                        help="Toon's ATM H2O list (HITRAN format, .gz), e.g. data/databases/atm/"
+                             "HITRAN_gas_numbering_atm_20240620.161.gz (ATM24)")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -115,9 +151,15 @@ def main() -> None:
     aer = aer[(aer[:, 1] >= lo) & (aer[:, 1] <= hi)]
     hit, hit_codes = read_hitran(lo, hi)
     index = match(aer, hit)
+    if args.atm:
+        import gzip
+        with gzip.open(args.atm, "rt") as handle:
+            atm, _ = read_records(handle, lo, hi)
+        atm_index = match(aer, atm)
     # AER line of each catalogue line, on isotopologue and position (the catalogue is read from AER).
     aer_key = {(int(i), round(n, 6)): j for j, (i, n) in enumerate(aer[:, :2])}
 
+    atm_move, atm_shift = {}, {}
     move, dshift, pos_code, shift_code, pos_ref, shift_ref, matched = {}, {}, {}, {}, {}, {}, {}
     for k in features:
         members = clusters[k]["members"]
@@ -131,6 +173,14 @@ def main() -> None:
         move[k] = float(np.sum(s * (hit[h, 1] - aer[rows, 1])) / s.sum() / clusters[k]["nu"] * C_MS)
         dshift[k] = float(np.sum(s * (hit[h, 7] - aer[rows, 7])) / s.sum())
         top = h[np.argmax(s)]
+        if args.atm:
+            both = [(r, hh) for r, hh in zip(rows, h) if atm_index[r] >= 0]
+            if both:
+                r_, h_ = (np.array(x) for x in zip(*both))
+                w, a_ = aer[r_, 2], atm_index[r_]
+                atm_move[k] = float(np.sum(w * (atm[a_, 1] - aer[r_, 1])) / w.sum() / clusters[k]["nu"] * C_MS)
+                # The fits use HITRAN2024's shifts: ATM's minus those, as m/s per atm.
+                atm_shift[k] = float(np.sum(w * (atm[a_, 7] - hit[h_, 7])) / w.sum() / clusters[k]["nu"] * C_MS)
         ierr, iref = hit_codes[top]
         pos_code[k], shift_code[k] = ierr[0], ierr[5]
         pos_ref[k], shift_ref[k] = iref[0:2].strip(), iref[10:12].strip()
@@ -153,6 +203,18 @@ def main() -> None:
             "by_position_code_of_strongest_line": by_code(t, [pos_code[k] for k in keys]),
             "by_shift_code_of_strongest_line": by_code(t, [shift_code[k] for k in keys]),
             "by_position_reference_of_strongest_line": by_code(t, [pos_ref[k] for k in keys])}
+        if args.atm:
+            ka = [k for k in keys if k in atm_move]
+            ta = np.array([values[k] for k in ka])
+            pa = np.array([atm_move[k] for k in ka])
+            sa = np.array([atm_shift[k] for k in ka])
+            design = np.column_stack([pa, sa])
+            coef, *_ = np.linalg.lstsq(design, ta, rcond=None)
+            report["sets"][name]["atm"] = {
+                "position_move_atm_minus_aer": statistics(ta, pa),
+                "shift_atm_minus_hitran2024": shift_statistics(ta, sa),
+                "joint": {"position_coefficient": float(coef[0]), "shift_coefficient_atm": float(coef[1]),
+                          "rms_after_ms": float(np.sqrt(np.mean((ta - design @ coef) ** 2)))}}
         if name != "table_raw":
             # Noise-free size of the offset common to this set and the table: sqrt of the
             # mean product (independent noise averages out), per position code, against
@@ -176,8 +238,12 @@ def main() -> None:
     d = np.array(list(dshift.values()))
     report["air_shift_hitran2024_minus_aer"] = {"median_abs": float(np.median(np.abs(d))),
                                                 "rms": float(np.sqrt(np.mean(d ** 2)))}
+    if args.atm:
+        report["atm"] = {"file": str(args.atm), "lines_in_range": int(len(atm)),
+                         "aer_lines_matched": int((atm_index >= 0).sum())}
     report["per_feature"] = {str(k): {"nu": float(clusters[k]["nu"]), "table_raw_ms": table[k],
-                                      "move_ms": move.get(k), "matched_fraction": matched[k],
+                                      "move_ms": move.get(k), "atm_move_ms": atm_move.get(k),
+                                      "atm_minus_hitran2024_shift_ms_per_atm": atm_shift.get(k), "matched_fraction": matched[k],
                                       "position_code": pos_code.get(k), "shift_code": shift_code.get(k),
                                       "position_reference": pos_ref.get(k), "shift_reference": shift_ref.get(k)}
                              for k in features}

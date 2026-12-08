@@ -376,6 +376,39 @@ ATM24-based shifts and our offsets are not independent of each other's
 interpretation. The paper does not list what reference codes 83 (1920 features) and 80
 (54) denote.
 
+**Against Toon's ATM list.** The ATM lists are public at
+mark4sun.jpl.nasa.gov/toon/linelist/linelist.html; the latest is dated 2024-06-20
+(`HITRAN_gas_numbering_atm_20240620.161.gz`, in `data/databases/atm/`, git-ignored).
+HITRAN2024 cites ATM24 by Toon's 2024 report, not by a file, and the page does not name
+the file ATM24, but it is the 2024 list there. The evaluation report at the cited URL
+(Toon, "H2O Spectroscopy Evaluation 700 to 12,000 cm-1", dated 2020-05-07) fits 154 lab
+spectra (140 from Kitt Peak, 650-11,000 cm-1) and ground-based TCCON spectra, and notes:
+"Lab spectra are generally at lower pressure than atmospheric and so the results are
+sensitive to line intensities, positions ... Ground-based observations are relatively
+more sensitive to lineshape (ABHW, pressure shifts, and Line Mixing)". Its H2O above
+8100 cm-1 is founded on HITRAN2012, with "many ad hoc empirical improvements".
+`compare_hitran2024_positions.py --atm` (same JSON, key `atm`), with ATM20
+(2021-01-28, from mark4sun.jpl.nasa.gov/toon/atm18) for comparison:
+
+| | table (raw), ATM 2024 | ESPRESSO, ATM 2024 | table (raw), ATM20 |
+|---|---|---|---|
+| ATM position minus AER: rms; r with the offsets | 29 m/s; 0.07 | 40 m/s; 0.09 | 29 m/s; 0.07 |
+| features whose ATM shift differs from HITRAN2024's | 707 of 1975 | 43 of 132 | 847 of 1975 |
+| on those, shift difference as m/s per atm: rms; r with the offsets | 70; 0.39 | 103; 0.30 | 69; 0.27 |
+| slope (the pressure at which it would explain the offsets) | 0.51 atm | 0.21 atm | 0.34 atm |
+
+The 2024 list holds fewer H2O lines in the range (57,729 against ATM20's 89,684). Its
+positions do not track the offsets (as ATM20's do not). Its shifts do, in the right
+sense: where ATM puts a line's air shift above HITRAN2024's, the line is observed above
+the model, more tightly than with ATM20 (r 0.39 on 707 features against 0.27 on 847),
+and at a slope of 0.51 atm, near the 0.6-0.8 atm the H2O column's effective pressure
+would need; errors in ATM's own shifts would pull a slope down. So HITRAN2024's shifts
+differ from this list's on a third of the features, and where they differ our offsets
+side with ATM. ESPRESSO (43 features) shows the same sign, weaker (slope 0.21 atm; the degraded
+control 0.22 atm on 108). The caution above applies: ATM's shifts were tuned on
+ground-based spectra, so their agreement with our offsets says the offsets scale like a
+ground-level shift, not that a fixed position error is ruled out.
+
 ## Without our solar model: Baker et al. 2020's telluric spectra
 
 Every fit above divides by Payne Zero, so a shared solar-model error could pass for a
