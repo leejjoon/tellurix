@@ -335,8 +335,9 @@ matched) and asks two things.
 
   The offsets do not shrink with a tighter position code (the shrunk table: 57 m/s rms
   for code 4, 70 for code 5), and on code-5 lines they are 15x what the code allows.
-  An air-shift error within code 3 (up to 0.01 cm-1/atm, times an effective pressure of
-  roughly 0.6-0.8 atm) allows up to ~150-200 m/s at these wavenumbers, so the offsets
+  An air-shift error within code 3 (up to 0.01 cm-1/atm, times the features' effective
+  pressure, ~0.64 atm at Kitt Peak; "Each feature's effective pressure" below) allows up
+  to ~130-140 m/s at these wavenumbers, so the offsets
   fit inside the stated shift uncertainty and not inside the stated position one. (The
   ESPRESSO control, j83_2, is one of the table's training fits, so its shared offset is
   not noise-free and is not used here.)
@@ -401,13 +402,84 @@ The 2024 list holds fewer H2O lines in the range (57,729 against ATM20's 89,684)
 positions do not track the offsets (as ATM20's do not). Its shifts do, in the right
 sense: where ATM puts a line's air shift above HITRAN2024's, the line is observed above
 the model, more tightly than with ATM20 (r 0.39 on 707 features against 0.27 on 847),
-and at a slope of 0.51 atm, near the 0.6-0.8 atm the H2O column's effective pressure
-would need; errors in ATM's own shifts would pull a slope down. So HITRAN2024's shifts
+and at a slope of 0.51 atm, near the ~0.64 atm the H2O column's effective pressure
+would need (at each feature's own effective pressure the slope is 0.78; below); errors
+in ATM's own shifts would pull a slope down. So HITRAN2024's shifts
 differ from this list's on a third of the features, and where they differ our offsets
 side with ATM. ESPRESSO (43 features) shows the same sign, weaker (slope 0.21 atm; the degraded
 control 0.22 atm on 108). The caution above applies: ATM's shifts were tuned on
 ground-based spectra, so their agreement with our offsets says the offsets scale like a
 ground-level shift, not that a fixed position error is ruled out.
+
+### Each feature's effective pressure (2026-12-08)
+
+To publish the offsets as a measurement that holds whichever parameter is wrong, each
+needs the pressure it was measured at. The fits move a line in each layer by
+`delta_air * (P / 1 atm) * (296 K / T)` (`tellurix.direct`, LBLRTM's scaling), so an error
+`d` in `delta_air` shows in a feature's offset as `d * P_eff * c / nu`, with `P_eff` a
+weighted mean of that factor over the layers it absorbs in. `P_eff` is therefore not a
+pure pressure: it carries 296/T, and the JSON gives the weighted pressure and
+temperature beside it (`thin_pressure_atm`, `thin_temperature_k`). To use the table
+with a plain `delta * P` convention, use those.
+`scripts/feature_effective_pressure.py` (`docs/feature_effective_pressure.json`) gives two
+weightings per feature and fit:
+
+- *thin*: each layer by its share of the members' integrated optical depth, right for a
+  weak line;
+- *response*: the measurement itself. The members are built layer by layer as Voigt
+  lines in the fit's own atmosphere (profile, air mass, fitted H2O column, width scale,
+  the step3_iter1 strengths), with the other H2O lines within 0.5 cm-1, convolved to the
+  instrument (a Gaussian of the FTS width) and sampled. Every member's `delta_air` is
+  raised by 0.005 cm-1/atm, and `shift_and_scale` measures the move on the pixels
+  `feature_measurements` would use.
+
+A table feature's `P_eff` is the mean of the measured responses over the training fits
+(j83_2, j83_3, niratl) whose pages cover it, or of the thin values where none could
+measure one (a line too weak to saturate). The synthetic lines match the fits: on 253
+features of j83_3, their peak optical depth over the fitted model's has median 0.92
+(16-84%: 0.78-0.96; r 0.96 in log), a little low because the fitted one also holds the
+continuum and other gases. Results, over 1975 features:
+
+- **`P_eff` = 0.64 atm** (16-84%: 0.62-0.67), rising with the lower-state energy:
+  0.62 atm for E'' < 300 cm-1, 0.64 for 300-1000, 0.67 above 1000. A hotter line weights
+  the warm low layers more. The weighted pressure is 0.61 atm and temperature 275 K
+  (medians, thin weighting).
+- **The response is ~3% below the thin value** at the median (j83_2 0.976, j83_3 0.973,
+  niratl 0.966): the measurement weights the upper layers a little more than the
+  integrated optical depth does (presumably saturation of the broad low-layer core).
+- **94 features are flagged `blended`**: their response differs from the thin value
+  by over 20%, in places with the opposite sign. They are weak lines in a much stronger
+  line's wing (feature 264, S = 6.9e-25 cm/molecule, sits 0.2 and 0.4 cm-1 from lines of
+  2.8e-23 and 2.2e-22), and the shift-and-scale fit there reads mostly the wing: with
+  the neighbours removed, features 264 and 1082 return to 0.63 and 0.62 atm. Their
+  offsets are not a measure of their own line's shift or position, and are left out
+  below.
+
+What follows from it:
+
+- **The air-shift error each offset implies** (offset / (`P_eff` c / nu)): rms
+  0.0042 cm-1/atm, median |error| 0.0017, 95th percentile 0.0094; 4.3% exceed
+  0.01, the top of HITRAN's code 3. The offsets fit the stated shift uncertainty.
+- **The high-altitude prediction per feature.** On the 383 unblended table features
+  ESPRESSO's pages cover, `P_eff` at Paranal over the table's is 0.96 (16-84%:
+  0.94-1.00). The weighted pressure alone gives 0.94, the ratio of surface pressures
+  (744/790); the rest is temperature: the water ESPRESSO looks through is colder
+  (270 K against 275 K, thin-weighted medians). A pressure-shift error predicts a slope
+  of ~0.96 on the table, a position error 1, and the pilot's 0.85-1.11 still brackets
+  both.
+- **ATM 2024 at each feature's `P_eff`.** On the 676 unblended features whose ATM
+  shift differs from HITRAN2024's, the offsets against (delta_ATM - delta_HITRAN2024) x
+  `P_eff` x c / nu: r 0.40, slope 0.78 (1 if those shift differences were the whole of
+  the offsets along that direction; scatter in ATM's own shifts pulls it lower). With
+  r 0.40 they account for ~16% of the offsets' variance: the offsets' rms is 90 m/s, the
+  prediction's 46, and subtracting it leaves 83. The 0.51 atm of the ATM paragraph is
+  the same fit with one pressure for all; read at `P_eff` ~0.64 atm it is this slope.
+
+Not modelled: the page median is removed from every offset, so `P_eff` applies to the
+part of a feature's error that is its own, not to one shared by a whole page; the FTS
+instrument is a Gaussian, not the sinc; the atmosphere is the fits' 12 layers, each at
+the geometric mean of its edge pressures (the profiles give no mean pressure), and the
+path plane-parallel, as in the fits.
 
 ## Without our solar model: Baker et al. 2020's telluric spectra
 
