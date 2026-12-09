@@ -481,6 +481,44 @@ instrument is a Gaussian, not the sinc; the atmosphere is the fits' 12 layers, e
 the geometric mean of its edge pressures (the profiles give no mean pressure), and the
 path plane-parallel, as in the fits.
 
+### The offset catalogue (2026-12-08)
+
+`docs/h2o_offset_catalogue.ecsv` (`scripts/build_offset_catalogue.py`) is the
+publishable form: one row per tabled feature (1975), with units and a description per
+column in its header. Per feature:
+- the strongest line: its AER v3.9 parameters, and its HITRAN2024 quanta, position, air
+  shift and uncertainty codes;
+- the Kitt Peak offset, with an error (the same-day pair's per-fit noise, 56 m/s, over
+  sqrt(fits)) and the shrunk value;
+- `P_eff`, with the weighted pressure and temperature, and the `blended` flag;
+- the offset read both ways: as an air-shift error (`offset / (P_eff c / nu)`) and as a
+  position error (`offset / (c / nu)`);
+- the held-out measurements of the same feature: Wallace, the flux atlas, IAG, Baker
+  et al. 2020, and ESPRESSO with its own `P_eff`;
+- ATM24 minus HITRAN2024 air shift.
+
+`docs/h2o_offset_catalogue.png` (`scripts/plot_offset_catalogue.py`) shows four panels:
+(a) the implied air-shift errors against the range code 3 allows; (b) the implied
+position errors by position code; (c) ESPRESSO against Kitt Peak, with both
+predictions; (d) the offsets against ATM24's shift changes at `P_eff`.
+
+Panel (b) is the plainest statement of the position case. Read as position errors, the
+unblended offsets have a median of about 1e-3 cm-1 whatever the code:
+
+| position code | features | median | over the code's limit |
+|---|---|---|---|
+| 3 | 75 | 1.6e-3 | 1% |
+| 4 | 1296 | 1.1e-3 | 54% |
+| 5 | 452 | 9.4e-4 | 90% |
+| 6 | 33 | 1.6e-3 | 100% |
+| 7 | 25 | 1.0e-3 | 100% |
+
+A position error would shrink with the code. These offsets do not.
+
+The strongest line's air-shift code is 3 for 1448 of the 1881 unblended features. For
+the rest it is 0-2: 240 code 0 (unreported, or 1 cm-1/atm and above), 157 code 1, and
+35 code 2, i.e. shifts known only loosely; one has code 4.
+
 ## Without our solar model: Baker et al. 2020's telluric spectra
 
 Every fit above divides by Payne Zero, so a shared solar-model error could pass for a
