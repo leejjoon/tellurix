@@ -190,7 +190,10 @@ def main() -> None:
         import jax
         jax.config.update("jax_compilation_cache_dir", str(Path(args.compilation_cache)))
         jax.config.update("jax_persistent_cache_min_entry_size_bytes", -1)
-        jax.config.update("jax_persistent_cache_min_compile_time_secs", 1.0)
+        # Nearly every program here compiles in 0.3-0.9 s, under JAX's usual
+        # 1 s floor, which left a rerun of a slice paying 42 of its 46 s again;
+        # at 0.1 s it took 28-36 s against 51 s cold.
+        jax.config.update("jax_persistent_cache_min_compile_time_secs", 0.1)
 
     from tellurix import StellarSpectrum, load_atmosphere_csv
     from tellurix_igrins import leave_one_out_patterns, read_igrins_observation
@@ -232,14 +235,38 @@ def main() -> None:
     started = time.time()
     setup_total = 0.0
 
-    for number in numbers:
+    # The next order's context is built on a worker thread while this order
+    # fits. Setup is almost all tracing and XLA compilation of the order's own
+    # line-by-line kernel (its line counts are baked into the program, so no two
+    # orders share one), and the compile releases the GIL: a cold K night went
+    # from 303 s to 260 s, results unchanged. One worker, so two contexts at
+    # most are alive and the line-file index cache is only ever touched by it.
+    from concurrent.futures import ThreadPoolExecutor
+
+    builder = ThreadPoolExecutor(max_workers=1)
+
+    def build_ahead(number):
+        observation = next((o for o in observations if number in o.orders), None)
+        if observation is None:
+            return None
+        return observation, builder.submit(build_order_context, observation, number,
+                                           settings, paths, profile, stellar)
+
+    ahead = build_ahead(numbers[0]) if numbers else None
+    for index, number in enumerate(numbers):
         context, objective = None, None
+        prepared, ahead = ahead, (build_ahead(numbers[index + 1])
+                                  if index + 1 < len(numbers) else None)
         first_pass = []
         for observation in observations:
             if context is None:
                 try:
-                    context = build_order_context(observation, number, settings, paths,
-                                                  profile, stellar)
+                    if prepared is not None and prepared[0] is observation:
+                        future, prepared = prepared[1], None
+                        context = future.result()
+                    else:
+                        context = build_order_context(observation, number, settings, paths,
+                                                      profile, stellar)
                     setup_total += context["setup_seconds"]
                 except (RuntimeError, ValueError) as exc:
                     # The window belongs to the order, so a failure here is
@@ -306,6 +333,7 @@ def main() -> None:
                   f"R={row['resolving_power_fitted']:6.0f}  v={row['velocity_kms']:+5.2f}  "
                   f"{tag} {row['seconds']:5.1f}s{was}")
 
+    builder.shutdown()
     elapsed = time.time() - started
     for observation in observations:
         rows = [{k: v for k, v in row.items() if not k.startswith("_")}
@@ -439,7 +467,8 @@ def main() -> None:
     fitted = sum(len(r) for r in results.values())
     reused = sum(1 for rows in results.values() for r in rows if r["reused_compilation"])
     print(f"\n{fitted} order-frames in {elapsed:.0f} s ({elapsed / max(fitted, 1):.1f} s each); "
-          f"{reused} reused a compilation; {setup_total:.0f} s of that was per-order setup")
+          f"{reused} reused a compilation; per-order setup took {setup_total:.0f} s, "
+          "mostly overlapped with the fits")
 
 
 if __name__ == "__main__":
