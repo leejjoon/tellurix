@@ -1331,6 +1331,30 @@ def test_least_squares_solver_reaches_the_lbfgsb_minimum():
         fit_order(model, order, initial, bounds, objective=objective, solver="newton")
 
 
+def test_least_squares_covariance_is_the_expected_information():
+    model, order, bounds = _jitter_free_fixture()
+    objective = OrderObjective(model, order, 3)
+    reference = fit_order(model, order, params(scale=0.0), bounds, objective=objective)
+    result = fit_order(model, order, params(scale=0.0), bounds, objective=objective,
+                       solver="trf")
+    names = list(objective.codec.names)
+    jitter = names.index("log_jitter")
+    vector = objective.codec.pack(result.parameters)
+
+    # Noise-free data: the residuals vanish at the solution, so the expected
+    # Hessian is the Hessian for everything the model moves.
+    model_part = [i for i, name in enumerate(names)
+                  if i != jitter and result.covariance[i, i] > 0.0]
+    assert len(model_part) == 5
+    np.testing.assert_allclose(np.diag(result.covariance)[model_part],
+                               np.diag(reference.covariance)[model_part], rtol=1e-3)
+    information = objective.fisher_information(vector)
+    assert np.all(information[jitter, np.arange(len(names)) != jitter] == 0.0)
+    variance = 1.0e-6 + np.exp(2.0 * vector[jitter])
+    expected = 0.5 * 160 * (2.0 * np.exp(2.0 * vector[jitter]) / variance) ** 2
+    assert information[jitter, jitter] == pytest.approx(expected, rel=1e-12)
+
+
 def test_products_with_given_cross_sections_match_a_model_built_on_them():
     model, nu = make_model()
     wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 100)

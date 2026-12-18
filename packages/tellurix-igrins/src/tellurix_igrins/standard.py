@@ -473,9 +473,10 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
                          fit_stellar=settings.stellar != "flat",
                          continuum_bound=rule["continuum_bound"], fixed_columns=fixed),
             objective=objective,
-            # Only this call ever compiles the Hessian, and that compilation
-            # costs 8.2 s against 3.1 ms to run it. The intermediate stages'
-            # covariances are thrown away, so only the last stage asks.
+            # Under L-BFGS-B only this call ever compiles the Hessian, and that
+            # compilation costs 8.2 s against 3.1 ms to run it (TRF uses its
+            # Jacobian instead). The intermediate stages' covariances are thrown
+            # away, so only the last stage asks.
             covariance=(position == len(schedule) - 1) and settings.covariance,
             solver=settings.solver)
         parameters = result.parameters
