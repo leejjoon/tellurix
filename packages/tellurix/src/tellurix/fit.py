@@ -409,8 +409,18 @@ class OrderObjective:
                 return (model.predict(order, parameters, zenith_angle_deg=zenith_angle_deg),
                         model.transmission(parameters, zenith_angle_deg))
 
-            self._products = jax.jit(products)
-        flux, transmission = self._products(jnp.asarray(vector), self._data[3])
+            # Hoisted like the objective, and for a second reason: precomputed
+            # cross sections differ in their last bits between GPU runs, so a
+            # program that baked them in had a new persistent-cache key every
+            # run -- never a hit, and 3 MB more cache per order each time.
+            if isinstance(model.opacity, (LinearizedOpacityBackend, ArrayOpacityBackend)):
+                run, constants = hoist_constants(
+                    products, jnp.zeros(len(codec.names)), self._data[3])
+            else:
+                run, constants = (lambda constants, *args: products(*args)), []
+            self._products = (constants, jax.jit(run))
+        constants, run = self._products
+        flux, transmission = run(constants, jnp.asarray(vector), self._data[3])
         return np.asarray(flux), np.asarray(transmission)
 
     def hessian(self, vector: np.ndarray) -> np.ndarray:
