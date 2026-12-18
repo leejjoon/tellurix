@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Mapping, Sequence
 
@@ -21,6 +22,27 @@ def _pack_value_and_gradient(value, gradient):
 
 
 _MAX_PROJECTED_SCALED_GRADIENT = 1.0
+
+
+class _GivenCrossSections:
+    """An opacity backend whose cross sections are handed in, possibly traced.
+
+    Lets one compiled function serve cross sections that change between calls
+    (a model refrozen at each frame's fitted columns) by taking them as
+    operands; a backend validated in ``__post_init__`` would need concrete
+    arrays.
+    """
+
+    def __init__(self, values):
+        self.values = values
+
+    @property
+    def species(self):
+        return tuple(self.values)
+
+    def cross_sections(self, temperature_k, pressure_bar, partial_pressure_bar):
+        del temperature_k, pressure_bar, partial_pressure_bar
+        return self.values
 
 
 @dataclass(frozen=True)
@@ -276,6 +298,7 @@ class OrderObjective:
         # and every choice of free set; the caller slices out what it needs.
         self._hessian = jax.jit(jax.hessian(run, argnums=1))
         self._products = None
+        self._given_products = None
 
         # The same objective as a residual vector, for the least-squares solver:
         # half its sum of squares is ``objective`` exactly. The jitter's
@@ -343,14 +366,41 @@ class OrderObjective:
         packed = np.asarray(_pack_value_and_gradient(value, gradient), dtype=float)
         return float(packed[0]), packed[1:]
 
-    def products(self, vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def products(
+        self, vector: np.ndarray, cross_sections: Mapping[str, np.ndarray] | None = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Model flux on the pixels and transmission on the model grid, compiled once.
 
         Run eagerly, ``predict`` dispatches ~100 operations that JAX compiles one
         by one; on JAX 0.11 that is ~8 s for a stage that otherwise takes under
         one. ``predict`` reads only the wavelengths and the source, which
         :meth:`rebind` requires to be unchanged, so the order may be captured.
+
+        ``cross_sections`` -- {species: (layer, wavenumber)} -- replaces the
+        model's opacity for this call, everything else unchanged. Pass the
+        cross sections evaluated exactly at ``vector``'s columns
+        (``precompute_opacity(parameters, self_broadening="frozen")``) for the
+        exact model there: the linearized one refrozen at those columns is the
+        same, its first-order term being zero. They are operands, so one
+        compilation serves every frame; ``predict`` on the refrozen model, run
+        eagerly per frame, cost 0.2 s of an IGRINS order-frame.
         """
+        if cross_sections is not None:
+            if self._given_products is None:
+                model, order, codec = self.model, self.order, self.codec
+
+                def given(vector, zenith_angle_deg, values):
+                    refrozen = copy.copy(model)
+                    refrozen.opacity = _GivenCrossSections(values)
+                    parameters = codec.unpack(vector)
+                    return (refrozen.predict(order, parameters, zenith_angle_deg=zenith_angle_deg),
+                            refrozen.transmission(parameters, zenith_angle_deg))
+
+                self._given_products = jax.jit(given)
+            flux, transmission = self._given_products(
+                jnp.asarray(vector), self._data[3],
+                {species: jnp.asarray(value) for species, value in cross_sections.items()})
+            return np.asarray(flux), np.asarray(transmission)
         if self._products is None:
             model, order, codec = self.model, self.order, self.codec
 
@@ -554,7 +604,11 @@ def fit_order(
             ftol=1.0e-12, xtol=1.0e-12, gtol=1.0e-10, max_nfev=1000,
         )
         final_scaled = np.asarray(result.x)
-        value, final_gradient = scipy_objective(final_scaled)
+        # Value and gradient from the solver's own residuals and Jacobian at the
+        # solution (gradient = J^T r), so this path never compiles the
+        # objective's value-and-gradient: 1.2 s an IGRINS order.
+        value = 0.5 * float(np.dot(result.fun, result.fun))
+        final_gradient = np.asarray(result.jac).T @ np.asarray(result.fun)
         gradient_norm = float(np.max(np.abs(_projected_gradient(
             final_scaled, final_gradient, scaled_lower, scaled_upper
         ))))

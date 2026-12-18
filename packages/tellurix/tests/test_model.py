@@ -1329,3 +1329,25 @@ def test_least_squares_solver_reaches_the_lbfgsb_minimum():
     assert result.covariance.shape == (8, 8)
     with pytest.raises(ValueError, match="unknown solver"):
         fit_order(model, order, initial, bounds, objective=objective, solver="newton")
+
+
+def test_products_with_given_cross_sections_match_a_model_built_on_them():
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 100)
+    order = SpectralOrder(wavelength, np.ones(100), np.full(100, 0.002), zenith_angle_deg=30.0)
+    objective = OrderObjective(model, order, 3)
+    vector = objective.codec.pack(params(scale=0.2))
+    line = np.exp(-0.5 * ((nu - 4306.0) / 0.05) ** 2) * 3.0e-23
+    given = {"H2O": np.vstack([line, 0.7 * line])}
+
+    flux, transmission = objective.products(vector, cross_sections=given)
+    rebuilt = TelluricModel(model.profile, nu, ArrayOpacityBackend(given))
+    parameters = objective.codec.unpack(vector)
+    np.testing.assert_allclose(flux, np.asarray(rebuilt.predict(order, parameters)), rtol=1e-13)
+    np.testing.assert_allclose(transmission, np.asarray(rebuilt.transmission(parameters, 30.0)),
+                               rtol=1e-13)
+    # and the model's own cross sections reproduce the ordinary products
+    own, own_transmission = objective.products(vector, cross_sections=model.opacity.values)
+    plain, plain_transmission = objective.products(vector)
+    np.testing.assert_allclose(own, plain, rtol=1e-13)
+    np.testing.assert_allclose(own_transmission, plain_transmission, rtol=1e-13)
