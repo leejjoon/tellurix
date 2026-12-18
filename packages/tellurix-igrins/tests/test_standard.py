@@ -22,6 +22,13 @@ def test_hitran_h2o_pressure_shifts_are_the_default():
     assert StandardFitSettings().h2o_pressure_shift == "hitran"
 
 
+def test_the_continuum_starts_from_the_constant_unless_told_otherwise():
+    assert StandardFitSettings().continuum_start == "constant"
+    assert StandardFitSettings(continuum_start="linear").continuum_start == "linear"
+    with pytest.raises(ValueError, match="continuum start"):
+        StandardFitSettings(continuum_start="median")
+
+
 def test_the_rule_cannot_be_changed_after_the_fact():
     settings = StandardFitSettings()
     with pytest.raises(TypeError):

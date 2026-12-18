@@ -134,6 +134,13 @@ class StandardFitSettings:
     # Whose H2O air pressure shifts: "hitran" (DataPaths.h2o_pressure_shift) or
     # "aer", LBLRTM's. A record without the key used AER's.
     h2o_pressure_shift: str = "hitran"
+    # Where the continuum starts: "linear", a least-squares fit of the log flux
+    # against the model at its initial columns (tellurix.log_continuum_start),
+    # or "constant", the order's median level. Both are fitted afterwards. On
+    # DCT 2018 (flat source) linear cut continuum iterations by a third at the
+    # same fit quality; constant stays the default until it is checked with the
+    # A0V source. A record without the key started from the constant.
+    continuum_start: str = "constant"
     order_rule: Mapping = field(default=ORDER_RULE)
     # {order number: {species: log column scale}} held fixed in that order
     # rather than fitted. A diagnostic: pinned at each order's night median, it
@@ -142,6 +149,9 @@ class StandardFitSettings:
     fixed_columns: Mapping = field(default_factory=dict)
 
     def __post_init__(self):
+        if self.continuum_start not in ("linear", "constant"):
+            raise ValueError(f"unknown continuum start {self.continuum_start!r}; "
+                             "use 'linear' or 'constant'")
         unknown = set(self.order_rule) - set(ORDER_RULE)
         if unknown:
             raise ValueError(f"unknown order-rule keys: {', '.join(sorted(unknown))}")
@@ -348,7 +358,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
 
     from tellurix import (
         ArrayOpacityBackend, OrderObjective, TelluricModel, TelluricParameters, SpectralOrder,
-        chebyshev_continuum, fit_order, ils_fingerprint, resample_stellar_continuum,
+        chebyshev_continuum, fit_order, ils_fingerprint, log_continuum_start,
+        resample_stellar_continuum,
     )
 
     rule = settings.order_rule
@@ -428,6 +439,18 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         # the one-time XLA cost that would otherwise land on the first stage.
         objective(objective.codec.pack(parameters))
     mark("compile_objective")
+
+    # From this frame's own flux only -- never another frame's fit, which would
+    # pull frames together (see the package notes on warm-starting).
+    if settings.continuum_start == "linear":
+        first = stage_bounds(stages_for(settings.stellar)[0], model.species,
+                             context["free_species"], parameters, degree,
+                             fit_stellar=settings.stellar != "flat",
+                             continuum_bound=rule["continuum_bound"], fixed_columns=fixed)
+        parameters = log_continuum_start(
+            objective, parameters,
+            bounds=[first[f"continuum_{index}"] for index in range(degree + 1)])
+    mark("continuum_start")
 
     stages = []
     schedule = stages_for(settings.stellar)

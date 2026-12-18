@@ -1223,3 +1223,53 @@ def test_lower_column_needs_a_profile_species_and_a_positive_depth():
         TelluricModel(model.profile, nu, model.opacity, lower_columns={"CO2": 1.0})
     with pytest.raises(ValueError, match="positive"):
         TelluricModel(model.profile, nu, model.opacity, lower_columns={"H2O": 0.0})
+
+
+def test_log_continuum_start_recovers_an_injected_continuum():
+    from tellurix import log_continuum_start
+
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 120)
+    truth = params(scale=0.3)._replace(continuum_coeffs=jnp.array([0.4, -0.2, 0.05]))
+    blank = SpectralOrder(wavelength, np.ones(120), np.full(120, 1e-3))
+    flux = np.asarray(model.predict(blank, truth))
+    order = SpectralOrder(wavelength, flux, np.full(120, 1e-3))
+    objective = OrderObjective(model, order, 3)
+    # Noise-free, so the fit is exact where the model is not saturated.
+    start = log_continuum_start(objective, truth._replace(continuum_coeffs=np.zeros(3)))
+    np.testing.assert_allclose(start.continuum_coeffs, truth.continuum_coeffs, atol=1e-10)
+    # Everything except the continuum is passed through untouched.
+    assert start.log_column_scales == truth.log_column_scales
+    assert start.lsf_sigma_kms == truth.lsf_sigma_kms
+
+
+def test_log_continuum_start_leaves_parameters_when_too_few_pixels():
+    from tellurix import log_continuum_start
+
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 120)
+    mask = np.zeros(120, dtype=bool)
+    mask[:5] = True
+    order = SpectralOrder(wavelength, np.ones(120), np.full(120, 1e-3), mask=mask)
+    objective = OrderObjective(model, order, 3)
+    initial = params()._replace(continuum_coeffs=np.array([0.1, 0.0, 0.0]))
+    assert log_continuum_start(objective, initial) is initial
+
+
+def test_bounded_log_continuum_start_stays_in_the_box_and_beats_clipping():
+    from tellurix import log_continuum_start
+
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 120)
+    truth = params(scale=0.3)._replace(continuum_coeffs=jnp.array([0.4, -0.9, 0.3]))
+    blank = SpectralOrder(wavelength, np.ones(120), np.full(120, 1e-3))
+    order = SpectralOrder(wavelength, np.asarray(model.predict(blank, truth)), np.full(120, 1e-3))
+    objective = OrderObjective(model, order, 3)
+    box = [(-2.0, 2.0), (-0.5, 0.5), (-0.5, 0.5)]
+    start = log_continuum_start(objective, truth._replace(continuum_coeffs=np.zeros(3)), bounds=box)
+    lower, upper = np.asarray(box).T
+    assert np.all(start.continuum_coeffs >= lower) and np.all(start.continuum_coeffs <= upper)
+    clipped = truth._replace(continuum_coeffs=np.clip(np.asarray(truth.continuum_coeffs), lower, upper))
+    assert objective(objective.codec.pack(start))[0] < objective(objective.codec.pack(clipped))[0]
+    with pytest.raises(ValueError, match="one \\(lower, upper\\) pair"):
+        log_continuum_start(objective, truth, bounds=box[:2])

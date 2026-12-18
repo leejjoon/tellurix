@@ -137,6 +137,10 @@ def main() -> None:
     parser.add_argument("--h2o-pressure-shift", choices=("hitran", "aer"), default="hitran",
                         help="whose H2O air pressure shifts: HITRAN's (default) or AER's, as "
                              "LBLRTM uses; aer reproduces runs made before the choice existed")
+    parser.add_argument("--continuum-start", choices=("linear", "constant"), default="constant",
+                        help="where each fit's continuum starts: the order's median level "
+                             "(default, as before the choice existed) or a least-squares fit "
+                             "of the log flux, which shortens the continuum stage")
     parser.add_argument("--no-covariance", action="store_true",
                         help="skip the formal errors, and with them the 8.2 s Hessian compile")
     parser.add_argument("--compilation-cache", default=str(root / ".jax-cache"),
@@ -171,7 +175,8 @@ def main() -> None:
         min_optical_depth=args.min_optical_depth, min_transmission=args.min_transmission,
         precompute_opacity=args.precompute_opacity, self_broadening=args.self_broadening,
         covariance=not args.no_covariance, line_coupling=args.line_coupling,
-        h2o_pressure_shift=args.h2o_pressure_shift, order_rule=rule)
+        h2o_pressure_shift=args.h2o_pressure_shift, continuum_start=args.continuum_start,
+        order_rule=rule)
     paths = DataPaths.bootstrapped(root)
     os.environ["JAX_PLATFORMS"] = "cuda" if args.platform == "gpu" else "cpu"
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -327,6 +332,7 @@ def main() -> None:
                 "covariance": not args.no_covariance,
                 "line_coupling": args.line_coupling,
                 "h2o_pressure_shift": args.h2o_pressure_shift,
+                "continuum_start": args.continuum_start,
                 "fixed_pattern": args.fixed_pattern,
                 "fixed_pattern_min_frames": args.fixed_pattern_min_frames,
                 "response_pattern": None if master is None else str(args.response_pattern),
@@ -394,6 +400,7 @@ def main() -> None:
                     "blaze": "" if args.blaze is None else str(args.blaze),
                     "line_coupling": args.line_coupling,
                     "h2o_pressure_shift": args.h2o_pressure_shift,
+                    "continuum_start": args.continuum_start,
                     "fixed_columns_from": ("" if args.fix_columns_from is None
                                            else str(args.fix_columns_from)),
                     **settings.order_rule},
