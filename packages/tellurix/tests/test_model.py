@@ -1273,3 +1273,59 @@ def test_bounded_log_continuum_start_stays_in_the_box_and_beats_clipping():
     assert objective(objective.codec.pack(start))[0] < objective(objective.codec.pack(clipped))[0]
     with pytest.raises(ValueError, match="one \\(lower, upper\\) pair"):
         log_continuum_start(objective, truth, bounds=box[:2])
+
+
+def _jitter_free_fixture():
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 160)
+    blank = SpectralOrder(wavelength, np.ones(160), np.full(160, 1.0e-3))
+    truth = TelluricParameters(
+        {"H2O": 0.2}, 0.4, 0.0, 3.0, jnp.array([0.01, 0.0, 0.0]), np.log(1.0e-5)
+    )
+    flux = np.asarray(model.predict(blank, truth))
+    order = SpectralOrder(wavelength, flux, np.full(160, 1.0e-3))
+    bounds = {
+        "H2O": (-1.0, 1.0),
+        "velocity_kms": (-3.0, 3.0),
+        "wavelength_stretch": (0.0, 0.0),
+        "lsf_sigma_kms": (1.0, 5.0),
+        "continuum_0": (-0.1, 0.1),
+        "continuum_1": (-0.1, 0.1),
+        "continuum_2": (0.0, 0.0),
+        "log_jitter": (np.log(1.0e-6), np.log(0.1)),
+    }
+    return model, order, bounds
+
+
+def test_half_the_residual_sum_of_squares_is_the_objective():
+    model, order, _ = _jitter_free_fixture()
+    objective = OrderObjective(model, order, 3)
+    rng = np.random.default_rng(3)
+    base = objective.codec.pack(params(scale=0.1))
+    for _ in range(4):
+        vector = base + rng.normal(scale=0.05, size=base.size)
+        value, gradient = objective(vector)
+        residuals = objective.residuals(vector)
+        np.testing.assert_allclose(0.5 * np.sum(residuals**2), value, rtol=1e-12)
+        # and the Jacobian carries the gradient: J^T r
+        np.testing.assert_allclose(objective.jacobian(vector).T @ residuals, gradient,
+                                   rtol=1e-8, atol=1e-8 * np.max(np.abs(gradient)))
+
+
+def test_least_squares_solver_reaches_the_lbfgsb_minimum():
+    model, order, bounds = _jitter_free_fixture()
+    objective = OrderObjective(model, order, 3)
+    initial = params(scale=0.0)
+    reference = fit_order(model, order, initial, bounds, objective=objective, covariance=False)
+    result = fit_order(model, order, initial, bounds, objective=objective, solver="trf")
+
+    assert result.success, result.message
+    assert result.objective <= reference.objective + 1e-6
+    recovered = np.asarray([result.parameters.log_column_scales["H2O"],
+                            result.parameters.velocity_kms, result.parameters.lsf_sigma_kms,
+                            result.parameters.continuum_coeffs[0]])
+    error = np.abs(recovered - np.asarray([0.2, 0.4, 3.0, 0.01]))
+    assert np.all(error <= np.asarray([1.0e-6, 1.0e-5, 1.0e-5, 1.0e-7])), (recovered, error)
+    assert result.covariance.shape == (8, 8)
+    with pytest.raises(ValueError, match="unknown solver"):
+        fit_order(model, order, initial, bounds, objective=objective, solver="newton")

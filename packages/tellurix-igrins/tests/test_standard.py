@@ -87,3 +87,10 @@ def test_a_whole_frame_summary_supersedes_the_shards_left_beside_it(tmp_path):
     # 0039 was refitted whole; 0055 only ever ran sharded and still reads.
     assert names == ["SDCK_1_0039_summary.json", "SDCK_1_0055.s0_summary.json",
                      "SDCK_1_0055.s1_summary.json"]
+
+
+def test_the_fit_uses_lbfgsb_unless_told_otherwise():
+    assert StandardFitSettings().solver == "lbfgsb"
+    assert StandardFitSettings(solver="trf").solver == "trf"
+    with pytest.raises(ValueError, match="unknown solver"):
+        StandardFitSettings(solver="newton")

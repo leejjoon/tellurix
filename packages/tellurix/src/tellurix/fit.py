@@ -8,7 +8,7 @@ from typing import Mapping, Sequence
 import jax
 import jax.numpy as jnp
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import least_squares, minimize
 
 from .compiled import hoist_constants
 from .model import ArrayOpacityBackend, LinearizedOpacityBackend, TelluricModel
@@ -277,6 +277,28 @@ class OrderObjective:
         self._hessian = jax.jit(jax.hessian(run, argnums=1))
         self._products = None
 
+        # The same objective as a residual vector, for the least-squares solver:
+        # half its sum of squares is ``objective`` exactly. The jitter's
+        # normalization log(variance / sigma**2) is non-negative, so it enters as
+        # one more residual per pixel, its square root.
+        def residuals(
+            vector: jnp.ndarray,
+            flux: jnp.ndarray,
+            mask: jnp.ndarray,
+            uncertainty: jnp.ndarray,
+            zenith_angle_deg: jnp.ndarray,
+        ) -> jnp.ndarray:
+            parameters = self.codec.unpack(vector)
+            prediction = model.predict(order, parameters, zenith_angle_deg=zenith_angle_deg)
+            jitter = jnp.exp(2.0 * jnp.asarray(parameters.log_jitter))
+            whitened = (jnp.where(mask, flux, 0.0) - prediction) / jnp.sqrt(uncertainty**2 + jitter)
+            normalization = jnp.sqrt(jnp.log1p(jitter / uncertainty**2))
+            return jnp.concatenate([jnp.where(mask, whitened, 0.0),
+                                    jnp.where(mask, normalization, 0.0)])
+
+        self._residual_source = residuals
+        self._residual_functions = None
+
     def _bind(self, order: SpectralOrder) -> None:
         self.order = order
         self._data = (
@@ -345,6 +367,32 @@ class OrderObjective:
         """Second derivatives of the objective at one full parameter vector."""
         return np.asarray(self._hessian(self._constants, jnp.asarray(vector), *self._data), dtype=float)
 
+    def _residual_compiled(self):
+        # Built on first use: only the least-squares solver needs it, and the
+        # Jacobian is one more compilation (1.2 s on an IGRINS order). It is
+        # over the full vector, like the gradient, so one serves every stage.
+        if self._residual_functions is None:
+            if isinstance(self.model.opacity, (LinearizedOpacityBackend, ArrayOpacityBackend)):
+                run, constants = hoist_constants(
+                    self._residual_source, jnp.zeros(len(self.codec.names)), *self._data)
+            else:
+                source = self._residual_source
+                run, constants = (lambda constants, *args: source(*args)), []
+            self._residual_functions = (
+                constants, jax.jit(run), jax.jit(jax.jacfwd(run, argnums=1)))
+        return self._residual_functions
+
+    def residuals(self, vector: np.ndarray) -> np.ndarray:
+        """Residual vector whose half sum of squares is the objective."""
+        constants, run, _ = self._residual_compiled()
+        return np.asarray(run(constants, np.asarray(vector, dtype=float), *self._data), dtype=float)
+
+    def jacobian(self, vector: np.ndarray) -> np.ndarray:
+        """Jacobian of :meth:`residuals` over the full parameter vector (forward mode)."""
+        constants, _, jacobian = self._residual_compiled()
+        return np.asarray(jacobian(constants, np.asarray(vector, dtype=float), *self._data),
+                          dtype=float)
+
 
 def log_continuum_start(
     objective: OrderObjective,
@@ -412,6 +460,7 @@ def fit_order(
     bounds: Mapping[str, tuple[float, float]],
     objective: OrderObjective | None = None,
     covariance: bool = True,
+    solver: str = "lbfgsb",
 ) -> FitResult:
     """Fit one spectral order using a heteroscedastic Gaussian likelihood.
 
@@ -430,7 +479,18 @@ def fit_order(
     that ever compiles the Hessian. That compilation costs 8.2 s on an IGRINS
     order against 3.1 ms to run, so a staged fit should ask for it on its final
     stage only -- the intermediate covariances are thrown away.
+
+    ``solver="trf"`` minimizes the same objective as a bounded nonlinear least-
+    squares problem (scipy's trust-region reflective method, Gauss-Newton
+    curvature from a forward-mode Jacobian) instead of L-BFGS-B. With strongly
+    correlated parameters it converges where L-BFGS-B stalls: on the IGRINS K92
+    columns stage (ten frames of DCT 2018-12-20) in 32-46 evaluations and 0.06 s
+    against L-BFGS-B's 1000-iteration cap, to objectives 5-22 lower, from which
+    L-BFGS-B stops after one iteration. On a well-conditioned order (H109) both
+    reach the same minimum, parameters agreeing to 1e-5.
     """
+    if solver not in ("lbfgsb", "trf"):
+        raise ValueError(f"unknown solver {solver!r}; use 'lbfgsb' or 'trf'")
 
     if objective is None:
         objective = OrderObjective(model, order, len(np.asarray(initial.continuum_coeffs)),
@@ -478,7 +538,41 @@ def fit_order(
         value, gradient = objective(expand(vector))
         return value, gradient[free_indices] * scales
 
-    if free_indices.size:
+    if free_indices.size and solver == "trf":
+        scaled_lower = np.asarray([value[0] for value in scaled_bounds])
+        scaled_upper = np.asarray([value[1] for value in scaled_bounds])
+        result = least_squares(
+            lambda vector: objective.residuals(expand(vector)),
+            initial_scaled,
+            jac=lambda vector: objective.jacobian(expand(vector))[:, free_indices] * scales,
+            bounds=(scaled_lower, scaled_upper),
+            method="trf",
+            # The rescaling above already makes one unit a useful physical step.
+            x_scale=1.0,
+            # Tight enough that L-BFGS-B, restarted from the end point, stops
+            # after one iteration; the evaluation count barely moves past 1e-8.
+            ftol=1.0e-12, xtol=1.0e-12, gtol=1.0e-10, max_nfev=1000,
+        )
+        final_scaled = np.asarray(result.x)
+        value, final_gradient = scipy_objective(final_scaled)
+        gradient_norm = float(np.max(np.abs(_projected_gradient(
+            final_scaled, final_gradient, scaled_lower, scaled_upper
+        ))))
+        converged = bool(result.status > 0) and gradient_norm <= _MAX_PROJECTED_SCALED_GRADIENT
+        message = f"trf: {result.message} ({result.nfev} evaluations)"
+        if result.status > 0 and not converged:
+            message = (f"{message}; projected scaled gradient {gradient_norm:.3g} "
+                       f"exceeds {_MAX_PROJECTED_SCALED_GRADIENT:g}")
+        final_vector = center.copy()
+        final_vector[free_indices] += scales * final_scaled
+
+        class LeastSquaresResult:
+            fun = value
+            # One Jacobian per accepted step: the counterpart of L-BFGS-B's nit.
+            nit = int(result.njev)
+
+        result = LeastSquaresResult()
+    elif free_indices.size:
         result = minimize(
             scipy_objective,
             initial_scaled,

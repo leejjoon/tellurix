@@ -141,6 +141,9 @@ class StandardFitSettings:
     # same fit quality; constant stays the default until it is checked with the
     # A0V source. A record without the key started from the constant.
     continuum_start: str = "constant"
+    # Each stage's minimizer: "lbfgsb" or "trf", bounded least squares on the
+    # same objective (tellurix.fit_order). A record without the key used L-BFGS-B.
+    solver: str = "lbfgsb"
     order_rule: Mapping = field(default=ORDER_RULE)
     # {order number: {species: log column scale}} held fixed in that order
     # rather than fitted. A diagnostic: pinned at each order's night median, it
@@ -152,6 +155,8 @@ class StandardFitSettings:
         if self.continuum_start not in ("linear", "constant"):
             raise ValueError(f"unknown continuum start {self.continuum_start!r}; "
                              "use 'linear' or 'constant'")
+        if self.solver not in ("lbfgsb", "trf"):
+            raise ValueError(f"unknown solver {self.solver!r}; use 'lbfgsb' or 'trf'")
         unknown = set(self.order_rule) - set(ORDER_RULE)
         if unknown:
             raise ValueError(f"unknown order-rule keys: {', '.join(sorted(unknown))}")
@@ -438,6 +443,9 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         # Force the compilation here so the stage timings measure fitting, not
         # the one-time XLA cost that would otherwise land on the first stage.
         objective(objective.codec.pack(parameters))
+        if settings.solver == "trf":
+            # Likewise the residual Jacobian the least-squares solver needs.
+            objective.jacobian(objective.codec.pack(parameters))
     mark("compile_objective")
 
     # From this frame's own flux only -- never another frame's fit, which would
@@ -465,7 +473,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
             # Only this call ever compiles the Hessian, and that compilation
             # costs 8.2 s against 3.1 ms to run it. The intermediate stages'
             # covariances are thrown away, so only the last stage asks.
-            covariance=(position == len(schedule) - 1) and settings.covariance)
+            covariance=(position == len(schedule) - 1) and settings.covariance,
+            solver=settings.solver)
         parameters = result.parameters
         stages.append({"stage": stage, "success": bool(result.success),
                        "objective": result.objective, "iterations": result.iterations,
