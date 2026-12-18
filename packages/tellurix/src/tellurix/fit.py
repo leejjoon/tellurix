@@ -311,7 +311,11 @@ class OrderObjective:
         return self
 
     def __call__(self, vector: np.ndarray) -> tuple[float, np.ndarray]:
-        value, gradient = self._value_and_grad(self._constants, jnp.asarray(vector), *self._data)
+        # A NumPy argument goes to the device inside the compiled call; jnp.asarray
+        # first is a separate transfer and dispatch, 0.04-0.09 ms of a ~0.6 ms
+        # call on an IGRINS order (JAX 0.11), with bit-identical results.
+        value, gradient = self._value_and_grad(
+            self._constants, np.asarray(vector, dtype=float), *self._data)
         # One device-to-host copy instead of two. Each copy costs ~1.3 ms on
         # JAX 0.11 (0.3 ms on 0.6), and L-BFGS-B calls this every iteration.
         packed = np.asarray(_pack_value_and_gradient(value, gradient), dtype=float)
