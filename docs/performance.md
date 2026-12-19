@@ -36,8 +36,8 @@ solver the commits are worth 1.37x in K and 1.36x in H:
 - **Under TRF the covariance is the expected Hessian** from the residual Jacobian
   (a5e745a), so the 1.25 s Hessian compile per order is gone.
 
-**The solver.** `--solver trf` (bounded least squares, ef855cf; opt-in, L-BFGS-B
-stays the default) takes about a tenth of L-BFGS-B's iterations (K: 18k against
+**The solver.** `--solver trf` (bounded least squares, ef855cf; opt-in when
+measured, the default since 2026-12-20) takes about a tenth of L-BFGS-B's iterations (K: 18k against
 224k over the three stages) and leaves far fewer order-frames unconverged: K 5
 against 78, H 11 against 87. Its final objective is lower by more than 0.5 on 60 K
 and 49 H rows and higher by more than 0.5 on 5 K rows and on no H row. Those five

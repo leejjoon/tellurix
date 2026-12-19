@@ -148,10 +148,11 @@ def main() -> None:
                         help="where each fit's continuum starts: the order's median level "
                              "(default, as before the choice existed) or a least-squares fit "
                              "of the log flux, which shortens the continuum stage")
-    parser.add_argument("--solver", choices=("lbfgsb", "trf"), default="lbfgsb",
-                        help="each stage's minimizer: L-BFGS-B (default, as before the choice "
-                             "existed) or bounded least squares (trust-region reflective), "
-                             "which converges where L-BFGS-B stalls on correlated parameters")
+    parser.add_argument("--solver", choices=("lbfgsb", "trf"), default="trf",
+                        help="each stage's minimizer: bounded least squares (trust-region "
+                             "reflective; default since 2026-12-20), which converges where "
+                             "L-BFGS-B stalls on correlated parameters, or L-BFGS-B, which "
+                             "every run before then used")
     parser.add_argument("--jitter", choices=("constant", "proportional"), default="constant",
                         help="the extra noise the likelihood fits: constant in flux (default, as "
                              "before the choice existed) or proportional to the model")

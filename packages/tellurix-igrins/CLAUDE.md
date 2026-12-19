@@ -157,8 +157,14 @@ The runs behind these numbers are in `docs/igrins_blaze_default.json`
   rows unconverged against L-BFGS-B's 48 and 54, at the same median z, in 71-75%
   of the wall time. Every large column change between the two solvers (K74, K94, up to
   2.2 in log scale) is a row L-BFGS-B left unconverged and TRF fitted lower.
-- **What neither night tests is the A0V source** (`--stellar`), which is still
-  untried under TRF; until it is, L-BFGS-B stays the default.
+- **TRF is the default since 2026-12-20**, after the A0V source too: on DCT 2018
+  with `--stellar` it left 8-12 rows unconverged against 62-84, at the same median
+  z (1.411-1.416 K, 1.336 H) in 67-70% of the wall time. Over eight band-nights
+  (DCT 2018 with and without the blaze, McDonald 2015-12-01, the A0V source) the
+  rows where TRF ends higher than L-BFGS-B moved z by at most +0.022 and a log
+  column by at most 0.04. Its one weakness there was a stellar velocity walking
+  along a flat direction, which `stellar_velocity_min_chi` now pins. `--solver
+  lbfgsb` reproduces earlier runs; a record without `solver` used L-BFGS-B.
 
 **`--jitter proportional` is opt-in and not the default** (variance sigma^2 +
 (j model)^2, a fractional error; `OrderObjective(jitter=)`). Tried on DCT 2018,

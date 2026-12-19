@@ -153,9 +153,12 @@ class StandardFitSettings:
     # same fit quality; constant stays the default until it is checked with the
     # A0V source. A record without the key started from the constant.
     continuum_start: str = "constant"
-    # Each stage's minimizer: "lbfgsb" or "trf", bounded least squares on the
-    # same objective (tellurix.fit_order). A record without the key used L-BFGS-B.
-    solver: str = "lbfgsb"
+    # Each stage's minimizer: "trf", bounded least squares on the same objective
+    # (tellurix.fit_order), or "lbfgsb". TRF since 2026-12-20: on eight
+    # band-nights it left 1-12 rows unconverged against L-BFGS-B's 48-87, at the
+    # same or lower median z, in 65-75% of the wall time. A record without the
+    # key used L-BFGS-B.
+    solver: str = "trf"
     # The extra noise's form (tellurix.OrderObjective): "constant" in flux, or
     # "proportional" to the model, a fractional error. A record without the key
     # fitted a constant.
