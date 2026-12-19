@@ -116,6 +116,9 @@ def main() -> None:
     parser.add_argument("--throughput-floor", type=float, default=None,
                         help="override the order rule's throughput_floor; the cut on the smoothed "
                              "blaze")
+    parser.add_argument("--continuum-constant-bound", type=float, default=None,
+                        help="override the order rule's continuum_constant_bound, the range of "
+                             "the log continuum's constant term")
     parser.add_argument("--fixed-pattern", action=argparse.BooleanOptionalAction, default=True,
                         help="measure each order's repeatable instrument response from the "
                              "night's OTHER frames and divide it out, then refit. Worth about "
@@ -169,6 +172,8 @@ def main() -> None:
         rule["mask_hydrogen_kms"] = args.hydrogen_mask_kms
     if args.throughput_floor is not None:
         rule["throughput_floor"] = args.throughput_floor
+    if args.continuum_constant_bound is not None:
+        rule["continuum_constant_bound"] = args.continuum_constant_bound
     fixed_columns = {}
     if args.fix_columns_from is not None:
         from tellurix.record import read_record

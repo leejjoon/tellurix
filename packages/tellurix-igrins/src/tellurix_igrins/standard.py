@@ -102,6 +102,7 @@ ORDER_RULE = MappingProxyType({
     # coefficient 3 sitting at its bound in 103 of them, which strangles the
     # continuum rather than regularising it.
     "continuum_bound": 5.0,
+    "continuum_constant_bound": 2.0,
     # The stellar velocity is fitted only where the star can tell: in an order
     # where shifting the A0V model across the whole +-60 km/s bound changes the
     # fit by less than this many sigma -- once the continuum has absorbed what
@@ -212,7 +213,8 @@ def summary_paths(directory: Path, pattern: str = "*_summary.json") -> list[Path
 
 
 def stage_bounds(stage, model_species, free_species, parameters, degree, fit_stellar,
-                 continuum_bound=ORDER_RULE["continuum_bound"], fixed_columns=None):
+                 continuum_bound=ORDER_RULE["continuum_bound"], fixed_columns=None,
+                 constant_bound=ORDER_RULE["continuum_constant_bound"]):
     """Which parameters each stage frees, and within what range.
 
     A species in ``fixed_columns`` is pinned at its value in every stage.
@@ -248,7 +250,7 @@ def stage_bounds(stage, model_species, free_species, parameters, degree, fit_ste
             # constant term sits near zero. The blaze shape the rest describe
             # runs over a factor of a few across an order, which is wider than
             # the atlas needed but far short of the counts scale.
-            bounds[f"continuum_{index}"] = ((-2.0, 2.0) if index == 0
+            bounds[f"continuum_{index}"] = ((-constant_bound, constant_bound) if index == 0
                                             else (-continuum_bound, continuum_bound))
     bounds["log_jitter"] = ((np.log(1e-5), np.log(0.5)) if "log_jitter" in free
                             else pinned(parameters.log_jitter))
@@ -572,7 +574,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         first = stage_bounds(stages_for(settings.stellar)[0], model.species,
                              context["free_species"], parameters, degree,
                              fit_stellar=fit_stellar,
-                             continuum_bound=rule["continuum_bound"], fixed_columns=fixed)
+                             continuum_bound=rule["continuum_bound"], fixed_columns=fixed,
+                             constant_bound=rule["continuum_constant_bound"])
         parameters = log_continuum_start(
             objective, parameters,
             bounds=[first[f"continuum_{index}"] for index in range(degree + 1)])
@@ -586,7 +589,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
             fit_model, order, parameters,
             stage_bounds(stage, model.species, context["free_species"], parameters, degree,
                          fit_stellar=fit_stellar,
-                         continuum_bound=rule["continuum_bound"], fixed_columns=fixed),
+                         continuum_bound=rule["continuum_bound"], fixed_columns=fixed,
+                         constant_bound=rule["continuum_constant_bound"]),
             objective=objective,
             # Under L-BFGS-B only this call ever compiles the Hessian, and that
             # compilation costs 8.2 s against 3.1 ms to run it (TRF uses its

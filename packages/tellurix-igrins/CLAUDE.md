@@ -137,9 +137,22 @@ The runs behind these numbers are in `docs/igrins_blaze_default.json`
   not the rule's `continuum_bound`) ends on its bound in 138 of 248 H rows with
   TRF against 81 without the blaze, mostly at +2; its median is +1.45 because the
   even Chebyshev terms do not average to zero over the order. Rows on the bound
-  fit no worse (median z 1.19 against 1.28), so it costs nothing measurable here,
-  but a continuum prior (the next idea for H117-like failures) should start from
-  the bound and the normalization, not from a missing prior.
+  fit no worse (median z 1.19 against 1.28), so it costs nothing measurable here.
+  **The bound is a symptom, not the problem** (2026-12-20, `--continuum-constant-bound`,
+  order-rule `continuum_constant_bound`, default 2 as before). At +-20 nothing binds
+  `continuum_0` (median +1.48, at most +4.2), but `continuum_1` takes its place on
+  its +-5 bound in 148 of 248 H rows (41 before), the objective drops by more than
+  0.5 in 54 H and 4 K rows, and nothing a user reads moves: median z by 1e-4,
+  water by at most 0.011, the effective transmission by a median 0.07% of the
+  noise (at most 4.5%), unconverged rows 12 and 6-7 either way. The cause is the
+  continuum's axis: Chebyshev over the whole order, [-1, 1], while the fitted
+  pixels span a median 1.3 of those 2 units (48-60% of the pixels) and the
+  continuum varies by only ~0.18 in log over them. Degree 9 on part of its axis
+  is ill-conditioned -- large coefficients that cancel inside the fitted span and
+  explode outside it (the 1e10 extrapolations the array blanking hides). The
+  bounds act as a weak regularizer. Mapping the axis to the fitted span would
+  condition it, at the cost of changing `TelluricModel.predict`'s continuum axis
+  and every reader that rebuilds it; not done.
 - **TRF holds on a second epoch.** On McDonald 2015-12-01 it leaves 6 H and 1 K
   rows unconverged against L-BFGS-B's 48 and 54, at the same median z, in 71-75%
   of the wall time. Every large column change between the two solvers (K74, K94, up to
