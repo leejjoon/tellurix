@@ -10,7 +10,7 @@ NU = np.linspace(6000.0, 6080.0, 400)
 TRUE_PATTERN = 0.02 * np.sin(np.linspace(0.0, 3.0, NU.size))
 
 
-def _night(tmp_path, frames=5, with_cache=True, blaze=""):
+def _night(tmp_path, frames=5, with_cache=True, blaze="", blazed_rows=None):
     """A record of ``frames`` standards over one H order, and its npz cache."""
 
     rng = np.random.default_rng(1)
@@ -23,6 +23,7 @@ def _night(tmp_path, frames=5, with_cache=True, blaze=""):
             "log_column_scales": {"H2O": -0.5 + 0.05 * i, "CH4": 0.01 * i, "CO2": 0.0},
             "continuum_coeffs": np.zeros(3), "velocity_kms": 0.1 * i,
             "lsf_sigma_kms": 2.8 + 0.01 * i,
+            **({} if blazed_rows is None else {"blaze_applied": bool(blazed_rows[i])}),
         })
         if with_cache:
             model = np.ones_like(NU)
@@ -35,11 +36,13 @@ def _night(tmp_path, frames=5, with_cache=True, blaze=""):
                      response_pattern=applied)
     record = write_record(
         tmp_path / "record.h5", run={}, config={"resolving_power": 45000.0, "blaze": blaze},
-        physics={}, inputs={"profile": "x.csv"},
+        physics={}, inputs={"profile": "x.csv",
+                            **({"blaze": blaze, "blaze_sha256": "ab" * 32} if blaze else {})},
         parameter_names=["CH4", "CO2", "H2O"], species=["CH4", "CO2", "H2O"], pages=pages,
         continuum_degree=2, key_fields=("frame", "order"),
         extra_columns=(("band", "S256"), ("order_number", "i4"), ("order_source", "S64"),
-                       ("mjd", "f8")))
+                       ("mjd", "f8"))
+        + ((("blaze_applied", "?"),) if blazed_rows is not None else ()))
     return record
 
 
@@ -156,9 +159,37 @@ def test_one_band_per_master():
                                          _calibration_with(TRUE_PATTERN, "K", 80)])
 
 
-def test_a_pattern_is_never_measured_from_blaze_divided_standards(tmp_path):
-    record = _night(tmp_path, blaze="data/calibration/igrins_blaze_x_h.h5")
-    with pytest.raises(ValueError, match="divided out a lamp blaze"):
-        NightCalibration.from_run(record, tmp_path)
-    # Without a pattern to measure, the columns and water still come through.
-    assert NightCalibration.from_run(record, None).order(109).pattern is None
+def test_a_calibration_carries_which_orders_had_the_blaze_divided_out(tmp_path):
+    blaze = "data/calibration/igrins_blaze_x_h.h5"
+    calibration = NightCalibration.from_run(_night(tmp_path, blaze=blaze), tmp_path)
+    order = calibration.order(109)
+    assert order.blaze_applied and order.pattern is not None
+    assert calibration.source["blaze"] == blaze
+    assert calibration.source["blaze_sha256"] == "ab" * 32
+    loaded = NightCalibration.load(calibration.save(tmp_path / "cal.h5"))
+    assert loaded.order(109).blaze_applied
+    # A pattern under a blaze is a different response from the master's.
+    with pytest.raises(ValueError, match="master pattern is measured without a blaze"):
+        MasterPattern.from_calibrations([calibration, _calibration_with(TRUE_PATTERN)])
+    master = MasterPattern.from_calibrations([_calibration_with(TRUE_PATTERN)] * 2)
+    with pytest.raises(ValueError, match="master pattern"):
+        NightCalibration.from_run(_night(tmp_path, blaze=blaze), None, master=master)
+
+
+def test_an_unblazed_run_and_an_old_file_mean_no_blaze(tmp_path):
+    calibration = NightCalibration.from_run(_night(tmp_path), tmp_path)
+    assert not calibration.order(109).blaze_applied
+    assert calibration.source["blaze"] is None
+    path = calibration.save(tmp_path / "cal.h5")
+    import h5py
+    with h5py.File(path, "a") as handle:
+        del handle["H109"].attrs["blaze_applied"]
+    assert not NightCalibration.load(path).order(109).blaze_applied
+
+
+def test_an_order_fitted_both_ways_keeps_its_majority(tmp_path):
+    record = _night(tmp_path, blaze="b.h5", blazed_rows=[True, True, True, True, False])
+    calibration = NightCalibration.from_run(record, tmp_path)
+    order = calibration.order(109)
+    assert order.blaze_applied and len(order.frames) == 4
+    assert calibration.source["blaze_mixed_frames_left_out"] == {"H109": ["SDCH_20990101_0004"]}

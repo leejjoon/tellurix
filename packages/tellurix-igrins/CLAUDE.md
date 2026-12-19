@@ -22,9 +22,12 @@ UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_fit.py --summary <
 ```
 
 Science frames (see `docs/igrins_science.md`) are corrected against a night's
-calibration, built once from that night's standards run -- fitted with `--blaze
-none`, because the science fit divides out no blaze and `from_run` refuses a
-blazed run:
+calibration, built once from that night's standards run. The recipe fits them
+with `--blaze none`, as the published calibrations were; a blazed run also works,
+because the calibration records which orders had the blaze divided out (with its
+SHA-256) and the science fit divides the same blaze out of those orders
+(`OrderCalibration.blaze_applied`, `divide_out_blaze`; `docs/igrins_science.md`
+for what that changes):
 
 ```bash
 UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py --night 20181220 --objtype TAR --list
@@ -92,9 +95,12 @@ usable blaze for is, under `auto` only (`fit_one(..., blaze_fallback=True)`), fi
 without one (`blaze_applied` false in its row) rather than dropped; a blaze named
 with `--blaze <file>` still drops it, so the `blazeB9_*` runs reproduce. Those are the deepest telluric orders
 (DCT 2018 K72-73, K89-95, H98, H121-124 -- 77 K and 48 H order-frames).
-**Science fits divide out no blaze**, so `NightCalibration.from_run` refuses to
-measure a pattern from a blazed run (refit the standards with `--blaze none`), and
-`--response-pattern` turns `auto` off, its master having been measured without one. Without the blaze, DCT 2018
+**A calibration from a blazed run carries the blaze to the science fit**, per
+order and held to its hash (see above); a master pattern was measured without a
+blaze, so `from_run` with `master=` and `MasterPattern.from_calibrations` refuse
+a blazed calibration, `--response-pattern` turns `auto` off, and
+`validate_igrins_transfer.py`, whose refit divides out no blaze, refuses a blazed
+run. Without the blaze, DCT 2018
 H117 -- two short fitted windows, the rest masked -- failed outright under
 L-BFGS-B: the log continuum dropped to ~0 over one window, where its gradient
 vanishes, and the jitter grew to 40x the noise; 8 of 9 frames "converged" at

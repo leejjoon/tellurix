@@ -38,6 +38,7 @@ import numpy as np
 from tellurix.download import DataPaths
 
 from .igrins import continuum_level, igrins_spectral_order
+from .flat import divide_out_blaze
 
 MOLECULE_IDS = {"H2O": 1, "CO2": 2, "N2O": 4, "CO": 5, "CH4": 6, "O2": 7}
 STAGES = ("continuum", "velocity", "columns")
@@ -458,14 +459,7 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
             raise RuntimeError(f"order {number} has no usable blaze in the {blaze.band} "
                                "flat (not traced, or the lamp's own absorption is too deep)")
     if blaze_pixels is not None:
-        usable_blaze = np.isfinite(blaze_pixels) & (blaze_pixels > 0.02)
-        blaze_pixels = np.where(usable_blaze, blaze_pixels, 1.0)
-        order = SpectralOrder(
-            order.wavelength_vacuum_nm, np.asarray(order.flux) / blaze_pixels,
-            np.asarray(order.uncertainty) / blaze_pixels,
-            mask=np.asarray(order.mask) & usable_blaze,
-            zenith_angle_deg=order.zenith_angle_deg,
-            source_flux_model_grid=order.source_flux_model_grid)
+        order, blaze_pixels = divide_out_blaze(order, blaze_pixels)
     if response is not None:
         scale = 1.0 + np.clip(np.asarray(response, dtype=float), -0.8, 5.0)
         order = SpectralOrder(

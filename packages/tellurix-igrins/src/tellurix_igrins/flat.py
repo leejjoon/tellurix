@@ -365,3 +365,27 @@ def find_flat_blaze(directory: str | Path, band: str, night: str) -> Path | None
         raise ValueError(f"{len(matches)} {band} blazes for night {night} in {directory}: "
                          + ", ".join(p.name for p in matches))
     return matches[0] if matches else None
+
+
+def divide_out_blaze(order, blaze_pixels: np.ndarray):
+    """``order`` with its flux and uncertainty divided by the blaze, pixel by pixel.
+
+    A pixel where the blaze is not finite or at most 0.02 of its peak is
+    masked and divided by one, so it neither blows up nor enters the fit.
+    Returns the new order and the blaze as divided (ones where masked), which
+    is what a run saves. The standards fit and the science fit both call this,
+    so a calibration measured on blaze-divided standards is applied to a
+    science frame divided the same way.
+    """
+
+    from tellurix import SpectralOrder
+
+    blaze_pixels = np.asarray(blaze_pixels, dtype=float)
+    usable = np.isfinite(blaze_pixels) & (blaze_pixels > 0.02)
+    divided = np.where(usable, blaze_pixels, 1.0)
+    return SpectralOrder(
+        order.wavelength_vacuum_nm, np.asarray(order.flux) / divided,
+        np.asarray(order.uncertainty) / divided,
+        mask=np.asarray(order.mask) & usable,
+        zenith_angle_deg=order.zenith_angle_deg,
+        source_flux_model_grid=order.source_flux_model_grid), divided
