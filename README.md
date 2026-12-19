@@ -102,6 +102,11 @@ CUDA_VISIBLE_DEVICES=0 UV_CACHE_DIR=.uv-cache uv run python benchmarks/benchmark
 ```
 
 See `docs/performance.md` for the measured CPU/GPU results and interpretation.
+Its latest section measures a whole night of IGRINS standards (ten frames, both
+bands) on an NVIDIA RTX PRO 5000 Blackwell: 482 s to 224 s in K and 564 s to
+341 s in H against the code before 2026-12-19, compiles included, with the opt-in
+`--solver trf`; 351 s and 416 s with the default L-BFGS-B, and 172 s and 265 s
+when the persistent compilation cache is warm.
 
 For faster terrestrial HITRAN/AER Direct opacity with the same line and wing
 formulas, prepare the backend with:
