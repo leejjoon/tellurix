@@ -83,6 +83,9 @@ def main() -> None:
     parser.add_argument("--vsini-kms", type=float, default=0.0,
                         help="rotational broadening of the stellar source; A0V standards are "
                              "fast rotators, so set this when --stellar is a model")
+    parser.add_argument("--stellar-velocity-kms", default=None,
+                        help="a JSON file of {frame such as 20181220_0033: km/s}: hold the "
+                             "stellar velocity of those frames at that value (a diagnostic)")
     parser.add_argument("--resolving-power", type=float, default=45_000.0)
     parser.add_argument("--samples-per-resolution", type=float, default=4.0)
     parser.add_argument("--margin-cm1", type=float, default=25.0,
@@ -184,7 +187,9 @@ def main() -> None:
         precompute_opacity=args.precompute_opacity, self_broadening=args.self_broadening,
         covariance=not args.no_covariance, line_coupling=args.line_coupling,
         h2o_pressure_shift=args.h2o_pressure_shift, continuum_start=args.continuum_start,
-        solver=args.solver, jitter=args.jitter, order_rule=rule)
+        solver=args.solver, jitter=args.jitter, order_rule=rule,
+        stellar_velocity_kms=({} if args.stellar_velocity_kms is None
+                              else json.loads(Path(args.stellar_velocity_kms).read_text())))
     paths = DataPaths.bootstrapped(root)
     os.environ["JAX_PLATFORMS"] = "cuda" if args.platform == "gpu" else "cpu"
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -415,6 +420,7 @@ def main() -> None:
                 "pattern_smooth_pixels": args.pattern_smooth_pixels,
                 "frames_in_run": len(observations),
                 "fixed_columns": {str(n): dict(v) for n, v in settings.fixed_columns.items()},
+                "stellar_velocity_kms": dict(settings.stellar_velocity_kms),
                 "fixed_columns_from": (None if args.fix_columns_from is None
                                        else str(args.fix_columns_from)),
             },
@@ -515,6 +521,7 @@ def main() -> None:
                            ("jitter_over_noise", "f8"),
                            ("suspect", "?"), ("suspect_reason", "S128"),
                            ("blaze_applied", "?"),
+                           ("stellar_velocity_fitted", "?"), ("stellar_velocity_chi", "f8"),
                            ("reused_compilation", "?")),
         )
         print(f"wrote {record_path} ({record_path.stat().st_size / 1e6:.2f} MB)")

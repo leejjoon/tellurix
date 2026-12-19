@@ -102,6 +102,16 @@ ORDER_RULE = MappingProxyType({
     # coefficient 3 sitting at its bound in 103 of them, which strangles the
     # continuum rather than regularising it.
     "continuum_bound": 5.0,
+    # The stellar velocity is fitted only where the star can tell: in an order
+    # where shifting the A0V model across the whole +-60 km/s bound changes the
+    # fit by less than this many sigma -- once the continuum has absorbed what
+    # its polynomial can -- the velocity is held at its start instead. On DCT
+    # 2018 that is about 20 of 52 orders (most of K, H110, H115-H119,
+    # H122-H124), where it otherwise sat at its start under L-BFGS-B and
+    # wandered to the bounds under TRF with formal errors of 100-3000 km/s,
+    # moving nothing else. 0 fits it everywhere, as every run before
+    # 2026-12-20 did.
+    "stellar_velocity_min_chi": 3.0,
 })
 
 
@@ -155,6 +165,11 @@ class StandardFitSettings:
     # takes away only the frame-to-frame freedom, so what moves instead -- the
     # water, the residual -- shows what that freedom was absorbing.
     fixed_columns: Mapping = field(default_factory=dict)
+    # {frame ('20181220_0033', both bands): stellar velocity in km/s} held fixed
+    # in that frame's stellar stage rather than fitted. A diagnostic: pinned at
+    # the star's catalogue velocity less the barycentric correction, what moves
+    # instead shows what the free velocity was absorbing.
+    stellar_velocity_kms: Mapping = field(default_factory=dict)
 
     def __post_init__(self):
         if self.continuum_start not in ("linear", "constant"):
@@ -172,6 +187,8 @@ class StandardFitSettings:
         object.__setattr__(self, "fixed_columns", MappingProxyType({
             int(number): MappingProxyType({str(s).upper(): float(v) for s, v in values.items()})
             for number, values in self.fixed_columns.items()}))
+        object.__setattr__(self, "stellar_velocity_kms", MappingProxyType({
+            str(frame): float(v) for frame, v in self.stellar_velocity_kms.items()}))
 
 
 _SHARD = re.compile(r"\.s\d+(?=_summary\.json$)")
@@ -238,6 +255,38 @@ def stage_bounds(stage, model_species, free_species, parameters, degree, fit_ste
     bounds["stellar_velocity_kms"] = ((-60.0, 60.0) if ("stellar_velocity_kms" in free and fit_stellar)
                                       else pinned(parameters.stellar_velocity_kms))
     return bounds
+
+
+def stellar_velocity_sensitivity(source_flux, grid_cm1, order, degree, bound_kms=60.0):
+    """How many sigma the stellar model moves when shifted to either velocity bound.
+
+    The source is the broadened stellar model on the model's grid. Its shift
+    to +-``bound_kms`` is compared on the order's fitted pixels, relative to
+    the flux and in units of each pixel's fractional noise, after removing the
+    degree-``degree`` Chebyshev that the fit's own continuum would take up: a
+    broad wing the continuum can follow tells the fit nothing about velocity.
+    The telluric spectrum and the line spread function are left out -- at
+    vsini 150 km/s the star is far broader than either.
+    """
+
+    mask = np.asarray(order.mask, dtype=bool)
+    nu = 1.0e7 / np.asarray(order.wavelength_vacuum_nm, dtype=float)
+    grid_cm1 = np.asarray(grid_cm1, dtype=float)
+    source_flux = np.asarray(source_flux, dtype=float)
+    if mask.sum() <= degree + 1:
+        return 0.0
+    x = np.linspace(-1.0, 1.0, mask.size)[mask]
+    noise = (np.asarray(order.uncertainty, dtype=float) / np.abs(np.asarray(order.flux, dtype=float)))[mask]
+    still = np.interp(nu[mask], grid_cm1, source_flux)
+    chi = 0.0
+    for velocity in (-bound_kms, bound_kms):
+        # A source moving away at v is seen at nu (1 + v/c) in its own frame.
+        moved = np.interp(nu[mask] * (1.0 + velocity / 299792.458), grid_cm1, source_flux)
+        change = moved / still - 1.0
+        change = change - np.polynomial.chebyshev.chebval(
+            x, np.polynomial.chebyshev.chebfit(x, change, degree))
+        chi = max(chi, float(np.sqrt(np.sum((change / noise) ** 2))))
+    return chi
 
 
 def build_order_context(observation, number, settings: StandardFitSettings, paths: DataPaths,
@@ -472,6 +521,9 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
     degree = settings.continuum_degree
     usable = np.asarray(order.flux)[np.asarray(order.mask)]
     fixed = settings.fixed_columns.get(number, {})
+    frame_key = "_".join(observation.path.name.split(".")[0].split("_")[1:3])
+    pinned_velocity = settings.stellar_velocity_kms.get(frame_key)
+    fit_stellar = settings.stellar != "flat" and pinned_velocity is None
     parameters = TelluricParameters(
         log_column_scales={s: fixed.get(s, 0.0) for s in model.species},
         velocity_kms=0.0, wavelength_stretch=0.0,
@@ -479,7 +531,13 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         lsf_sigma_kms=299792.458 / (settings.resolving_power * 2.3548200),
         continuum_coeffs=np.concatenate([[float(np.log(np.median(usable)))], np.zeros(degree)]),
         log_jitter=float(np.log(np.median(np.asarray(order.uncertainty)[np.asarray(order.mask)]))),
-        stellar_velocity_kms=0.0)
+        stellar_velocity_kms=pinned_velocity if pinned_velocity is not None else 0.0)
+    velocity_chi = None
+    if settings.stellar != "flat":
+        velocity_chi = stellar_velocity_sensitivity(
+            context["source"], model.wavenumber_cm1, order, degree)
+        if velocity_chi < rule["stellar_velocity_min_chi"]:
+            fit_stellar = False
 
     reused = False
     if objective is not None:
@@ -506,7 +564,7 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
     if settings.continuum_start == "linear":
         first = stage_bounds(stages_for(settings.stellar)[0], model.species,
                              context["free_species"], parameters, degree,
-                             fit_stellar=settings.stellar != "flat",
+                             fit_stellar=fit_stellar,
                              continuum_bound=rule["continuum_bound"], fixed_columns=fixed)
         parameters = log_continuum_start(
             objective, parameters,
@@ -520,7 +578,7 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         result = fit_order(
             fit_model, order, parameters,
             stage_bounds(stage, model.species, context["free_species"], parameters, degree,
-                         fit_stellar=settings.stellar != "flat",
+                         fit_stellar=fit_stellar,
                          continuum_bound=rule["continuum_bound"], fixed_columns=fixed),
             objective=objective,
             # Under L-BFGS-B only this call ever compiles the Hessian, and that
@@ -664,6 +722,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         "pixels": int(mask.size), "grid_points": int(grid.size),
         "kept": int(mask.sum()), "reliable": int(reliable.sum()),
         "blaze_applied": blaze_pixels is not None,
+        "stellar_velocity_fitted": bool(fit_stellar),
+        "stellar_velocity_chi": float("nan") if velocity_chi is None else velocity_chi,
         "continuum_level_counts": float(level),
         "zenith_angle_deg": float(order.zenith_angle_deg),
         "airmass": float(1.0 / np.cos(np.radians(order.zenith_angle_deg))),
@@ -731,6 +791,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         "log_jitter": row["log_jitter"], "pixel_sigma": pixel_sigma,
         "jitter_over_noise": row["jitter_over_noise"],
         "blaze_applied": row["blaze_applied"],
+        "stellar_velocity_fitted": row["stellar_velocity_fitted"],
+        "stellar_velocity_chi": row["stellar_velocity_chi"],
         "residual_rms": residual_rms,
         "residual_rms_over_noise": row["residual_rms_over_noise"],
         "residual_z_rms": row["residual_z_rms"],

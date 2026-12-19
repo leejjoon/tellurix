@@ -1014,6 +1014,53 @@ wing -- which is also what fitting vsini would need, since rotation shapes the
 core and not the wings. None of this limits the telluric correction, whose
 residual at the Brackett lines is already at the noise.
 
+### With the lamp blaze (2026-12-20)
+
+Remeasured on DCT 2018 with the night's lamp blaze divided out (the driver's
+default since 2026-12-19), A0V source, vsini 150 km/s, both solvers. The orders
+split in two. Shifting the broadened A0V model to either +-60 km/s bound and
+letting a degree-9 continuum absorb what it can moves the fit by under 3 sigma
+in most of K and in H110, H115-H119 and H122-H124: there the velocity is a flat
+direction, left at its start by L-BFGS-B and walked to the bounds by TRF, with
+formal errors of 100-3000 km/s. In H98, H103, H106, H107, H109, H111, H113, K82
+and K92 the same shift moves it by 20-40 sigma, yet the fitted values are not
+the star's. Against Gaia DR3 radial velocities less the barycentric correction
+(chi Cap -8.9, HD 53205 +1.5, HR 2893 +3.2 km/s, so +12.3, -7.4 and -9.2 km/s
+seen from DCT; HR 1558 and k Tau have no Gaia velocity) each order keeps an
+offset of its own that repeats from star to star:
+
+| frame | star | expected | H103 | H109 | H120 | K82 | H107 | K92 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 0033 | chi Cap | +12.3 | +1 | -6 | +7 | +23 | +60 | -60 |
+| 0035 | chi Cap | +12.3 | +5 | -12 | +10 | +22 | +60 | -60 |
+| 0084 | HD 53205 | -7.4 | -7 | -10 | +5 | -2 | +13 | -32 |
+| 0090 | HR 2893 | -9.2 | -3 | -10 | +5 | +1 | +39 | -40 |
+| 0094 | HD 53205 | -7.4 | -8 | -10 | +19 | -2 | +5 | -30 |
+
+(L-BFGS-B, km/s.) K82 follows the stars best -- 25 km/s between chi Cap and HD
+53205, against 19.7 expected -- but sits about 10 km/s high.
+
+Holding those five frames at the expected velocity
+(`--stellar-velocity-kms`) changed per-pixel z by a median +0.001 (worst order
+H107, +0.07; K92 +0.02), the effective transmission by a median 0.7% (H) and
+0.2% (K) of the noise -- the rows that moved by more than half the noise were
+unconverged under L-BFGS-B in both runs -- and the water by under 0.01, except
+H111: +0.10 to +0.13 in the frames where its free velocity sat at -60, moving
+it further from the frame's other orders. So with the blaze, pinning is no
+longer the cost the section above predicted; the mismatch the free velocity
+absorbed shows up almost nowhere but in H111's water.
+
+The fitter now frees the velocity only where the star can tell
+(`stellar_velocity_sensitivity`, `ORDER_RULE["stellar_velocity_min_chi"]` = 3)
+and holds it at 0 elsewhere: 202 of 246 K and 92 of 270 H order-frames on this
+night. Rows on the bound fell from 53 (L-BFGS-B) and 81 (TRF) to 15-16 in K,
+and from 75 to 44 in H; z moved by a median 0.000, the effective transmission
+of the pinned rows by a median 0.1-0.3% of the noise. The largest costs are
+H124 (z +0.04 to +0.06, its objective 5-7 worse than at -60 km/s, near what a
+3-sigma threshold allows) and, under L-BFGS-B only, K91 and K94 rows that were
+unconverged in both runs and moved both ways. The orders still railing are the
+sensitive, biased ones (H101, H111, H114, H121, K78, K84, K92).
+
 ## Line coupling on a real night
 
 LBLRTM applies AER's first-order line coupling to about half the CO2 lines in
