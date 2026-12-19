@@ -298,6 +298,12 @@ def main() -> None:
         prepared, ahead = ahead, (build_ahead(numbers[index + 1])
                                   if index + 1 < len(numbers) else None)
         first_pass = []
+        # The second pass writes the order's arrays. Where there will be none
+        # -- no fixed pattern, or too few frames to measure one and no master
+        # to borrow -- the first pass has to, or the order's npz never appear.
+        carrying = sum(number in o.orders for o in observations)
+        second_pass = master is not None or (args.fixed_pattern
+                                             and carrying >= args.fixed_pattern_min_frames)
         for observation in observations:
             if context is None:
                 try:
@@ -318,7 +324,7 @@ def main() -> None:
             began = time.time()
             try:
                 row, objective = fit_one(context, observation, settings, objective,
-                                         write_arrays=not args.fixed_pattern,
+                                         write_arrays=not second_pass,
                                          blaze=flat_blaze, blaze_fallback=blaze_fallback,
                                          output_dir=args.output_dir)
             except (RuntimeError, ValueError) as exc:
@@ -363,7 +369,9 @@ def main() -> None:
                 corrected.append((observation, row))
         elif args.fixed_pattern:
             print(f"  order {number:3d}  fewer than {args.fixed_pattern_min_frames} frames; "
-                  "no fixed-pattern correction")
+                  "no fixed-pattern correction"
+                  + ("" if not second_pass else
+                     " (frames failed, so this order's npz arrays were not written)"))
 
         for observation, row in (corrected if corrected is not None else first_pass):
             results[id(observation)].append(row)
