@@ -1,6 +1,62 @@
 # Performance benchmark
 
-## JAX 0.11 (2026-11-01)
+## An IGRINS standards night on Blackwell (2026-12-19)
+
+`docs/igrins_night_performance.json`, written by `benchmarks/igrins_night_report.py`
+from the run directories (each run's commit is the one whose driver and fitter
+hash to what its record states). Workload: the ten DCT 2018-12-20 standards, 237 K
+and 248 H order-frames, flat source, no blaze, `--h2o-pressure-shift aer`,
+everything else default. One NVIDIA RTX PRO 5000 Blackwell, one job at a time.
+Identical runs differ by about 10% in wall time, so differences smaller than that
+are noise.
+
+| wall time, s | main (9172e26) | a5e745a, L-BFGS-B | a5e745a, `--solver trf` | the same, warm cache |
+|---|---|---|---|---|
+| K night | 482 | 351 | 224 | 172 |
+| H night | 564 | 416 | 341 | 265 |
+
+The whole night, compiles included, is 2.2x faster in K and 1.7x in H (main
+against TRF with a cold cache), and 2.8x and 2.1x with a warm one. With the same
+solver the commits are worth 1.37x in K and 1.36x in H:
+
+- **The parameter vector goes to the device inside the compiled call** (54c181c),
+  not through a separate `jnp.asarray`, which saves a transfer and a dispatch on
+  every objective evaluation.
+- **The post-fit products are compiled once per order** and rebound per frame
+  (74a8629), rather than traced again for every frame.
+- **The products program's constants are hoisted to operands** (8eaf62b). They
+  were GPU-computed values whose last bits differ between runs, so the program's
+  cache key changed every run and the persistent cache never hit. The driver also
+  lowers JAX's cache threshold from 1.0 s to 0.1 s, because most of these
+  programs compile in 0.3-0.9 s and the default skipped them. The threshold was
+  chosen on a four-order slice during development, with uncommitted code; the
+  warm columns above are the measurement of the result.
+- **The next order's context is built in a background thread** while the current
+  one fits (c78953d). Setup is about 70 s of a cold night, now mostly overlapped.
+- **Under TRF the covariance is the expected Hessian** from the residual Jacobian
+  (a5e745a), so the 1.25 s Hessian compile per order is gone.
+
+**The solver.** `--solver trf` (bounded least squares, ef855cf; opt-in, L-BFGS-B
+stays the default) takes about a tenth of L-BFGS-B's iterations (K: 18k against
+224k over the three stages) and leaves far fewer order-frames unconverged: K 5
+against 78, H 11 against 87. Its final objective is lower by more than 0.5 on 60 K
+and 49 H rows and higher by more than 0.5 on 5 K rows and on no H row. Those five
+(at most 4.0; K72 twice, K91 twice, K92) are rows where TRF reports convergence
+at a higher objective: in four, L-BFGS-B had stopped unconverged, and in one K72
+row both converged. Median per-pixel z is
+1.493 against 1.507 (K) and 1.476 against 1.517 (H).
+
+**Fits are not bit-identical to main's.** With L-BFGS-B on both sides, the median
+row's objective is unchanged (|difference| under 0.001) and the water column moves
+by a median of 3e-6 (K) and 2e-4 (H). But 43 K and 45 H rows differ by more than
+0.5, up to +-2000 in H. All 43 in K and 36 of the 45 in H are rows that did not
+converge in one of the two runs. Of the other nine, four are H117 failures
+(about +-990), where L-BFGS-B stops at a different point of a bad fit, and five
+differ by 0.5-0.9 (H115, H118, H124). A warm run is not bit-identical
+to its cold run either. Loaded executables differ from fresh ones in the last
+bits: the water column moves by at most 1e-5 in K, and one H row moves by 0.003.
+
+
 
 The environment moved from Python 3.10 / JAX 0.6.2 / NumPy 1.26 to Python 3.12 /
 JAX 0.11.2 / NumPy 2.5 (JAX 0.6.2 is the last release for Python 3.10; 0.11 needs
