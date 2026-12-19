@@ -107,6 +107,33 @@ blaze H104 of frame 0084 failed under both solvers too (z 33, 1.7 with it); with
 it the only suspect row of the night is H124 of frame 0100 (z 5.9), an order the
 lamp gives no blaze for.
 
+The runs behind these numbers are in `docs/igrins_blaze_default.json`
+(`benchmarks/igrins_night_report.py`, each run named by commit). With TRF on DCT
+2018 the blaze takes median z from 1.476 to 1.216 (H) and from 1.493 to 1.391
+(K). Three things that night shows, and one it does not:
+
+- **The suspect rule's z > 5 does not transfer to a high-S/N night.** On McDonald
+  2015-12-01 (S/N 160-1050) it flags 61 of 346 rows under either solver, 58 by
+  z > 5 alone, piled into the chi Tau frames: frame 0115 (S/N ~1000) has median
+  z 5.0 (H) and 5.5 (K) and 29 flags, while the two S/N ~200 frames sit at
+  median z 1.0-1.3 with one flag each, both in H. z grows with S/N where the model's own error dominates, so an
+  absolute threshold measures S/N, not failure. The neighbour rule flagged only
+  H124. Read `suspect` on such a night by its reason; a threshold relative to the
+  frame's own median z is the obvious fix and is not made.
+- **With the blaze the constant continuum term binds.** `continuum_0` (bound +-2,
+  not the rule's `continuum_bound`) ends on its bound in 138 of 248 H rows with
+  TRF against 81 without the blaze, mostly at +2; its median is +1.45 because the
+  even Chebyshev terms do not average to zero over the order. Rows on the bound
+  fit no worse (median z 1.19 against 1.28), so it costs nothing measurable here,
+  but a continuum prior (the next idea for H117-like failures) should start from
+  the bound and the normalization, not from a missing prior.
+- **TRF holds on a second epoch.** On McDonald 2015-12-01 it leaves 6 H and 1 K
+  rows unconverged against L-BFGS-B's 48 and 54, at the same median z, in 71-75%
+  of the wall time. Every large column change between the two solvers (K74, K94, up to
+  2.2 in log scale) is a row L-BFGS-B left unconverged and TRF fitted lower.
+- **What neither night tests is the A0V source** (`--stellar`), which is still
+  untried under TRF; until it is, L-BFGS-B stays the default.
+
 **`--jitter proportional` is opt-in and not the default** (variance sigma^2 +
 (j model)^2, a fractional error; `OrderObjective(jitter=)`). Tried on DCT 2018,
 2026-12-19, against the constant jitter. With the blaze (TRF) it is no better
