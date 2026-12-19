@@ -14,7 +14,10 @@ whose hashes match no commit in ``--commits`` is reported as ``uncommitted``.
         --output docs/igrins_night_performance.json
 
 Pairs (``--compare a:b``) add per-row differences of b against a on the rows
-both fitted: final objective, per-pixel z and the fitted columns.
+both fitted: final objective, per-pixel z, the fitted columns and, where both
+runs cached their arrays, the effective transmission's change in units of the
+noise. ``suspect_current_rule`` re-scores every run with today's
+``flag_suspect_rows``, so runs made under an older rule compare on one footing.
 """
 
 import argparse
@@ -65,6 +68,13 @@ def run_summary(label, directory, commits):
             entry["iterations"] += int(stage["iterations"])
             entry["seconds"] += float(stage["seconds"])
     z = np.array([r["residual_z_rms"] for r in rows.values()], dtype=float)
+    from tellurix_igrins import flag_suspect_rows
+    rescored = 0
+    for frame in {f for f, _ in rows}:
+        mine = [{"order": o, "residual_z_rms": r["residual_z_rms"]}
+                for (f, o), r in rows.items() if f == frame]
+        rescored += sum(r["suspect"] for r in flag_suspect_rows(mine))
+    stellar = ([] if config.get("stellar", "flat") == "flat" else list(rows.values()))
     return {
         "label": label,
         "directory_name": directory.name,
@@ -84,6 +94,7 @@ def run_summary(label, directory, commits):
         "reused_compilation": int(closing.group(3)) if closing else None,
         "unconverged": int(sum(not r["all_stages_converged"] for r in rows.values())),
         "suspect": int(sum(bool(r.get("suspect")) for r in rows.values())),
+        "suspect_current_rule": int(rescored),
         "residual_z_rms_median": float(np.nanmedian(z)),
         "residual_z_rms_max": float(np.nanmax(z)),
         "stages": {k: {"iterations": v["iterations"], "seconds": round(v["seconds"], 1)}
@@ -96,6 +107,13 @@ def run_summary(label, directory, commits):
         "constant_term_at_bound_rows": int(sum("continuum_0" in r["at_bound"]
                                                for r in rows.values())),
         "blaze_applied_rows": int(sum(bool(r.get("blaze_applied")) for r in rows.values())),
+        **({} if not stellar else {
+            "stellar_velocity_at_bound_rows": int(sum(abs(r["stellar_velocity_kms"]) > 59.9
+                                                      for r in stellar)),
+            # Absent before the sensitivity rule: every row fitted it.
+            "stellar_velocity_held_rows": int(sum(not r.get("stellar_velocity_fitted", True)
+                                                  for r in stellar)),
+        }),
     }
 
 
@@ -114,8 +132,24 @@ def compare(a_dir, b_dir):
                         for k in keys])
             columns[species] = {"rows": len(keys), "median_abs": float(np.median(d)),
                                 "p90_abs": float(np.percentile(d, 90)), "max_abs": float(d.max())}
+    change = []
+    for frame, order in common:
+        band = "H" if order >= 97 else "K"
+        pa, pb = a_dir / f"{frame}_{band}{order}.npz", b_dir / f"{frame}_{band}{order}.npz"
+        if not (pa.exists() and pb.exists()):
+            continue
+        x, y = np.load(pa), np.load(pb)
+        ok = x["reliable"].astype(bool) & y["reliable"].astype(bool)
+        if not ok.any():
+            continue
+        tx, ty = x["model_flux"] / x["stellar_only"], y["model_flux"] / y["stellar_only"]
+        noise = x["uncertainty"] / np.abs(x["observed"])
+        change.append(float(np.sqrt(np.mean(((ty - tx) / tx / noise)[ok] ** 2))))
     return {
         "rows": len(common),
+        **({} if not change else {"effective_transmission_change_over_noise": {
+            "rows": len(change), "median": float(np.median(change)),
+            "p90": float(np.percentile(change, 90)), "max": float(np.max(change))}}),
         "objective_b_minus_a": {
             "median": float(np.median(objective)),
             "b_lower_by_more_than_0.5": int((objective < -0.5).sum()),

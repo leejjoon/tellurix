@@ -164,7 +164,11 @@ The runs behind these numbers are in `docs/igrins_blaze_default.json`
   rows where TRF ends higher than L-BFGS-B moved z by at most +0.022 and a log
   column by at most 0.04. Its one weakness there was a stellar velocity walking
   along a flat direction, which `stellar_velocity_min_chi` now pins. `--solver
-  lbfgsb` reproduces earlier runs; a record without `solver` used L-BFGS-B.
+  lbfgsb` reproduces earlier runs; a record without `solver` used L-BFGS-B. The
+  runs behind this, the velocity rule, the catalogue-velocity test, the wide
+  constant bound and the suspect rule re-scored on every run
+  (`suspect_current_rule`) are in `docs/igrins_defaults_2026-12-20.json`
+  (`benchmarks/igrins_night_report.py`).
 
 **`--jitter proportional` is opt-in and not the default** (variance sigma^2 +
 (j model)^2, a fractional error; `OrderObjective(jitter=)`). Tried on DCT 2018,
