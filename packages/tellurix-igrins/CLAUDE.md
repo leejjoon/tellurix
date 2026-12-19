@@ -520,6 +520,14 @@ column and airmass slope within 0.0016 -- it is not the per-night systematic
   It cannot be recomputed afterwards: it is cut against the unclipped model, and
   the final continuum, refitted without those pixels, sits higher and flags about
   1.7x as many (3.3% against 2.0%).
+- **A science run does not reproduce to the last digit, and the clip amplifies
+  it.** Three runs of frame 0059 on the published calibrations (2026-12-20, two
+  with the same code and a warm cache) gave frame water shifts up to 9e-4 apart in
+  H and 4.5e-4 in K, with two to four `--clip-sigma` pixels flipping between runs
+  -- the GPU's last-bit differences decide a pixel sitting at the 3-sigma line,
+  and a flipped pixel moves the clipped shift. The corrected spectrum moved by
+  under 0.05 sigma on reliable pixels. Compare science runs at that tolerance,
+  not bit for bit.
 - **A science run is stale once its calibration is rebuilt.** The first
   `science_dct2018*` products predated the K calibration rebuilt after the
   zenith-angle fix; rerun, the water shifts moved by at most 4e-4 and the
