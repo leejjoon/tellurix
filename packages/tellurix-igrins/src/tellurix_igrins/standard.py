@@ -144,6 +144,10 @@ class StandardFitSettings:
     # Each stage's minimizer: "lbfgsb" or "trf", bounded least squares on the
     # same objective (tellurix.fit_order). A record without the key used L-BFGS-B.
     solver: str = "lbfgsb"
+    # The extra noise's form (tellurix.OrderObjective): "constant" in flux, or
+    # "proportional" to the model, a fractional error. A record without the key
+    # fitted a constant.
+    jitter: str = "constant"
     order_rule: Mapping = field(default=ORDER_RULE)
     # {order number: {species: log column scale}} held fixed in that order
     # rather than fitted. A diagnostic: pinned at each order's night median, it
@@ -157,6 +161,8 @@ class StandardFitSettings:
                              "use 'linear' or 'constant'")
         if self.solver not in ("lbfgsb", "trf"):
             raise ValueError(f"unknown solver {self.solver!r}; use 'lbfgsb' or 'trf'")
+        if self.jitter not in ("constant", "proportional"):
+            raise ValueError(f"unknown jitter {self.jitter!r}; use 'constant' or 'proportional'")
         unknown = set(self.order_rule) - set(ORDER_RULE)
         if unknown:
             raise ValueError(f"unknown order-rule keys: {', '.join(sorted(unknown))}")
@@ -489,7 +495,7 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         except ValueError:
             objective = None
     if objective is None:
-        objective = OrderObjective(fit_model, order, degree + 1)
+        objective = OrderObjective(fit_model, order, degree + 1, jitter=settings.jitter)
         # Force the compilation here so the stage timings measure fitting, not
         # the one-time XLA cost that would otherwise land on the first stage.
         if settings.solver == "trf":
@@ -675,7 +681,11 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         # The fitted jitter in units of the median pixel uncertainty. Not a
         # failure test on its own: on K92-94 it sits near 30 on every run, the
         # jitter absorbing deep-line model error in pixels the z below excludes.
-        "jitter_over_noise": float(np.exp(parameters.log_jitter)) / pixel_sigma,
+        # A proportional jitter is a fraction of the model: its typical size
+        # in flux is that fraction of the median model.
+        "jitter_over_noise": (float(np.exp(parameters.log_jitter))
+                              * (float(np.median(model_flux[mask]))
+                                 if settings.jitter == "proportional" else 1.0)) / pixel_sigma,
         "continuum_coeffs": [float(c) for c in np.asarray(parameters.continuum_coeffs)],
         "pixel_sigma": pixel_sigma,
         "residual_rms": residual_rms,

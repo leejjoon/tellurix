@@ -1355,6 +1355,47 @@ def test_least_squares_covariance_is_the_expected_information():
     assert information[jitter, jitter] == pytest.approx(expected, rel=1e-12)
 
 
+def test_a_proportional_jitter_scales_with_the_model_and_keeps_its_information_exact():
+    model, order, bounds = _jitter_free_fixture()
+    rng = np.random.default_rng(3)
+    noisy = SpectralOrder(order.wavelength_vacuum_nm,
+                          np.asarray(order.flux) * (1.0 + 0.004 * rng.standard_normal(160)),
+                          order.uncertainty)
+    objective = OrderObjective(model, noisy, 3, jitter="proportional")
+    vector = objective.codec.pack(params(scale=0.15)._replace(log_jitter=np.log(3.0e-3)))
+    names = list(objective.codec.names)
+    jitter = names.index("log_jitter")
+
+    def mean(v):
+        return model.predict(noisy, objective.codec.unpack(v),
+                             zenith_angle_deg=noisy.zenith_angle_deg)
+
+    mu = np.asarray(mean(vector))
+    scale = np.exp(2.0 * vector[jitter])
+    variance = 1.0e-6 + scale * mu**2
+    flux = np.asarray(noisy.flux)
+    expected_value = 0.5 * np.sum((flux - mu) ** 2 / variance + np.log(variance / 1.0e-6))
+    assert objective(vector)[0] == pytest.approx(expected_value, rel=1e-12)
+    assert 0.5 * np.sum(objective.residuals(vector) ** 2) == pytest.approx(expected_value,
+                                                                            rel=1e-12)
+
+    # The model is in the variance, so the information has cross terms.
+    dmu = np.asarray(jax.jacfwd(mean)(jnp.asarray(vector)))
+    dv = 2.0 * scale * mu[:, None] * dmu
+    dv[:, jitter] = 2.0 * scale * mu**2
+    expected = (dmu.T @ (dmu / variance[:, None])
+                + 0.5 * dv.T @ (dv / variance[:, None] ** 2))
+    information = objective.fisher_information(vector)
+    np.testing.assert_allclose(information, expected, rtol=1e-8, atol=1e-8 * np.abs(expected).max())
+    assert np.any(information[jitter, np.arange(len(names)) != jitter] != 0.0)
+
+    result = fit_order(model, noisy, params(scale=0.0), bounds, objective=objective,
+                       solver="trf")
+    assert result.parameters.log_column_scales["H2O"] == pytest.approx(0.2, abs=0.02)
+    with pytest.raises(ValueError, match="jitter must be"):
+        OrderObjective(model, noisy, 3, jitter="additive")
+
+
 def test_products_with_given_cross_sections_match_a_model_built_on_them():
     model, nu = make_model()
     wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 100)

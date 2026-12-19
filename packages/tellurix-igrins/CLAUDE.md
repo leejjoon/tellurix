@@ -104,6 +104,19 @@ blaze H104 of frame 0084 failed under both solvers too (z 33, 1.7 with it); with
 it the only suspect row of the night is H124 of frame 0100 (z 5.9), an order the
 lamp gives no blaze for.
 
+**`--jitter proportional` is opt-in and not the default** (variance sigma^2 +
+(j model)^2, a fractional error; `OrderObjective(jitter=)`). Tried on DCT 2018,
+2026-12-19, against the constant jitter. With the blaze (TRF) it is no better
+anywhere: median z 1.217 against 1.216 (H) and 1.419 against 1.391 (K), with 64 H
+and 73 K rows worse by more than 0.05 and none better. The losses are the deep
+orders (H121-124, K86-93), because a jitter that vanishes where the model is dark
+weights line cores the model misses. It also leaves more rows unconverged, and K
+CO2 scatters twice as much from frame to frame (0.016 against 0.008). Without the
+blaze it fixes H117 under L-BFGS-B (z 56 to 0.95) but breaks H104 of frame 0084
+(z 127) and H99 of frame 0108 (z 52), with 116 rows unconverged against 87. The
+blaze with a constant jitter is the only setup with no outright failure on this
+night.
+
 **What is left after blaze and pattern depends on the night's S/N, and some of
 it on the epoch -- do not generalize from one night**
 (`docs/igrins_residual_structure.md`, `analyze_igrins_residual_structure.py`).
