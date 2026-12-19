@@ -629,15 +629,25 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
     if output_dir is not None and write_arrays:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
+
+        # Outside the fitted pixels the Chebyshev continuum is an
+        # extrapolation, and over a masked stretch of a deep order it runs to
+        # 1e10 or to 1e-34, so everything that carries it is blank there, as
+        # observed is (DCT 2018 K93: corrected reached 1.6e12 where the
+        # fitted pixels stay under 50). transmission carries no continuum.
+        def fitted(values):
+            return np.where(mask, values, np.nan)
+
         arrays = dict(
-            wavenumber_cm1=nu, observed=np.where(mask, observed, np.nan),
-            model_flux=model_flux, transmission=transmission, corrected=corrected,
+            wavenumber_cm1=nu, observed=fitted(observed),
+            model_flux=fitted(model_flux), transmission=transmission,
+            corrected=fitted(corrected),
             # The A0V model's own continuum. This band carries the Brackett
             # bound-free edge at 1458.8 nm, a 5.6% step at 9500 K, which no
             # fitted polynomial can represent and which lands inside the two
             # bluest H orders.
             **({} if _stellar_continuum is None else {"stellar_continuum": _stellar_continuum}),
-            stellar_only=star, continuum=continuum, residual=residual,
+            stellar_only=fitted(star), continuum=fitted(continuum), residual=fitted(residual),
             uncertainty=sigma, mask=mask, reliable=reliable)
         if plp_telluric is not None:
             arrays["plp_telluric"] = plp_telluric
