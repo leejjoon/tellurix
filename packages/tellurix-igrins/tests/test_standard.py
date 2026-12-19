@@ -106,10 +106,23 @@ def test_a_fit_far_off_its_neighbours_or_the_noise_is_suspect():
     flagged = {r["order"]: r["suspect_reason"] for r in rows if r["suspect"]}
 
     assert set(flagged) == {117, 119}
-    assert "> 5" in flagged[117] and "neighbours" in flagged[117]
-    # 3.6 is a healthy H row by the absolute rule; only its neighbours (~1.1) mark it.
+    assert "x frame" in flagged[117] and "neighbours" in flagged[117]
+    # 3.6 is under 4x the frame's 1.1; only its neighbours (~1.1) mark it.
     assert flagged[119].startswith("z 3.6 > 3x neighbours")
     assert all(r["_record"]["suspect"] == r["suspect"] for r in rows)
+
+
+def test_a_high_snr_frame_is_judged_against_itself():
+    from tellurix_igrins import flag_suspect_rows
+
+    # A S/N ~1000 frame: every order near z 5, one failed.
+    z = {98: 5.6, 99: 5.1, 100: 4.8, 101: 5.3, 102: 5.0, 103: 30.0, 104: 5.2, 105: 4.9}
+    rows = [{"order": n, "residual_z_rms": v} for n, v in z.items()]
+    flag_suspect_rows(rows)
+    assert {r["order"] for r in rows if r["suspect"]} == {103}
+    rows[0]["residual_z_rms"] = float("nan")
+    flag_suspect_rows(rows)
+    assert rows[0]["suspect_reason"] == "z not finite"
 
 
 def _order_for_sensitivity(noise=0.01):

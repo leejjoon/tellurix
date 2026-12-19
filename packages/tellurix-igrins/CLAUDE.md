@@ -109,12 +109,14 @@ L-BFGS-B: the log continuum dropped to ~0 over one window, where its gradient
 vanishes, and the jitter grew to 40x the noise; 8 of 9 frames "converged" at
 per-pixel z 40-83. TRF, or the blaze with either solver, fits them at z ~1.
 Every row now carries `jitter_over_noise` and `suspect` / `suspect_reason`
-(`flag_suspect_rows`: z > 5, or > 3x the median of the two orders either side in
-the same frame -- not other frames, which shared that failure). The jitter ratio
+(`flag_suspect_rows`: z > 4x its frame's median z, or > 3x the median of the two
+orders either side in the same frame -- not other frames, which shared that
+failure; until 2026-12-20 the first test was an absolute z > 5, see below). The jitter ratio
 is not itself a test: K92-94 sit near 30 on every run with z ~3. Without the
 blaze H104 of frame 0084 failed under both solvers too (z 33, 1.7 with it); with
-it the only suspect row of the night is H124 of frame 0100 (z 5.9), an order the
-lamp gives no blaze for.
+it the only suspect row of the night under z > 5 was H124 of frame 0100 (z 5.9,
+3.1x its frame), an order the lamp gives no blaze for; under 4x the frame there
+are none.
 
 The runs behind these numbers are in `docs/igrins_blaze_default.json`
 (`benchmarks/igrins_night_report.py`, each run named by commit). With TRF on DCT
@@ -127,8 +129,10 @@ The runs behind these numbers are in `docs/igrins_blaze_default.json`
   z 5.0 (H) and 5.5 (K) and 29 flags, while the two S/N ~200 frames sit at
   median z 1.0-1.3 with one flag each, both in H. z grows with S/N where the model's own error dominates, so an
   absolute threshold measures S/N, not failure. The neighbour rule flagged only
-  H124. Read `suspect` on such a night by its reason; a threshold relative to the
-  frame's own median z is the obvious fix and is not made.
+  H124. The test is now 4x the frame's own median z (2026-12-20): 5 flags on
+  that night, all H124 (z 4-5x frames at ~1), and none in K. On DCT 2018 it
+  still flags all nine failed H117 rows of the no-blaze L-BFGS-B run (29-42x
+  their frames) and H104 of frame 0084.
 - **With the blaze the constant continuum term binds.** `continuum_0` (bound +-2,
   not the rule's `continuum_bound`) ends on its bound in 138 of 248 H rows with
   TRF against 81 without the blaze, mostly at +2; its median is +1.45 because the

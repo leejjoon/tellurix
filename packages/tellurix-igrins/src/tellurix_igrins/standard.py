@@ -401,11 +401,11 @@ def build_order_context(observation, number, settings: StandardFitSettings, path
     }
 
 
-MAXIMUM_Z_RMS = 5.0
+MAXIMUM_Z_OVER_FRAME = 4.0
 MAXIMUM_Z_OVER_NEIGHBOURS = 3.0
 
 
-def flag_suspect_rows(rows, maximum_z=MAXIMUM_Z_RMS,
+def flag_suspect_rows(rows, maximum_over_frame=MAXIMUM_Z_OVER_FRAME,
                       maximum_over_neighbours=MAXIMUM_Z_OVER_NEIGHBOURS, neighbours=2):
     """Mark one frame's rows whose fit is not to be trusted, in place.
 
@@ -414,20 +414,27 @@ def flag_suspect_rows(rows, maximum_z=MAXIMUM_Z_RMS,
     gradient vanishes, and the jitter grew to 40x the noise to absorb the rest;
     eight of nine frames reported success at per-pixel z 40-83 (TRF, or the
     lamp blaze, fits them at z ~1). A row is suspect when its per-pixel z
-    exceeds ``maximum_z``, or ``maximum_over_neighbours`` times the median of
-    the ``neighbours`` orders either side in the same frame -- neighbours, not
-    other frames, because there the failure was shared by almost every frame.
-    Healthy rows reach z 3.6 in H and 3.5 in K on that night.
+    exceeds ``maximum_over_frame`` times the median z of its frame, or
+    ``maximum_over_neighbours`` times the median of the ``neighbours`` orders
+    either side in the same frame -- within the frame, not across frames,
+    because there the failure was shared by almost every frame. Relative to
+    the frame, not absolute: z grows with S/N where the model's own error
+    dominates, and a fixed z > 5 flagged 61 of 346 rows of the McDonald
+    2015-12-01 night, 58 in its S/N ~1000 frames, against 5 at 4x the frame.
+    The failed H117 rows sat at 29-42x their frame.
 
     Sets ``suspect`` and ``suspect_reason`` on each row and its record.
     """
 
     ordered = sorted(rows, key=lambda r: r["order"])
     z = np.asarray([r["residual_z_rms"] for r in ordered], dtype=float)
+    frame = float(np.median(z[np.isfinite(z)])) if np.isfinite(z).any() else np.nan
     for index, row in enumerate(ordered):
         reasons = []
-        if not np.isfinite(z[index]) or z[index] > maximum_z:
-            reasons.append(f"z {z[index]:.1f} > {maximum_z:g}")
+        if not np.isfinite(z[index]):
+            reasons.append("z not finite")
+        elif z[index] > maximum_over_frame * frame:
+            reasons.append(f"z {z[index]:.1f} > {maximum_over_frame:g}x frame {frame:.2f}")
         around = [z[j] for j in range(max(0, index - neighbours),
                                       min(len(ordered), index + neighbours + 1))
                   if j != index and np.isfinite(z[j])]
