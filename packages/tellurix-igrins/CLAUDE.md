@@ -22,10 +22,13 @@ UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_fit.py --summary <
 ```
 
 Science frames (see `docs/igrins_science.md`) are corrected against a night's
-calibration, built once from that night's standards run:
+calibration, built once from that night's standards run -- fitted with `--blaze
+none`, because the science fit divides out no blaze and `from_run` refuses a
+blazed run:
 
 ```bash
 UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py --night 20181220 --objtype TAR --list
+UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_standard.py --spec <the night's standards> --blaze none --output-dir <standards run> ...
 UV_CACHE_DIR=.uv-cache uv run python scripts/build_igrins_calibration.py --run-dir <standards run> --output data/calibration/<night>_<band>.h5
 UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_science.py --spec <SDCH and SDCK of the frames> --calibration <H.h5> <K.h5> --clip-sigma 3 --dry-shift
 UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_science.py --runs <output dirs> --output docs/<report>.json
