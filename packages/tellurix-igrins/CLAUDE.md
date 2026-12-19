@@ -22,16 +22,19 @@ UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_fit.py --summary <
 ```
 
 Science frames (see `docs/igrins_science.md`) are corrected against a night's
-calibration, built once from that night's standards run. The recipe fits them
-with `--blaze none`, as the published calibrations were; a blazed run also works,
-because the calibration records which orders had the blaze divided out (with its
-SHA-256) and the science fit divides the same blaze out of those orders
+calibration, built once from that night's standards run. Since 2026-12-19 the
+recipe fits them with the night's lamp blaze, the driver's default: the
+calibration records which orders had it divided out (with its SHA-256) and the
+science fit divides the same blaze out of those orders
 (`OrderCalibration.blaze_applied`, `divide_out_blaze`; `docs/igrins_science.md`
-for what that changes):
+for what that changes). The published calibrations were built without it, and
+still load and apply unchanged. A night that borrows the master pattern is the
+exception: the master was measured without a blaze, so `--response-pattern`
+turns it off:
 
 ```bash
 UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py --night 20181220 --objtype TAR --list
-UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_standard.py --spec <the night's standards> --blaze none --output-dir <standards run> ...
+UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_standard.py --spec <the night's standards> --output-dir <standards run> ...
 UV_CACHE_DIR=.uv-cache uv run python scripts/build_igrins_calibration.py --run-dir <standards run> --output data/calibration/<night>_<band>.h5
 UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_science.py --spec <SDCH and SDCK of the frames> --calibration <H.h5> <K.h5> --clip-sigma 3 --dry-shift
 UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_science.py --runs <output dirs> --output docs/<report>.json

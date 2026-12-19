@@ -10,10 +10,10 @@ method is what it is -- which parameters carry over and which must be refitted
 A science target has no telluric standard of its own. Its telluric model comes
 from the night's A0V standards, per physical echelle order
 (`tellurix.NightCalibration`, built by `scripts/build_igrins_calibration.py` from
-a `fit_igrins_standard.py` run. The recipe below fits the standards with
-`--blaze none`, as every published calibration was. A run that divided out the
-night's lamp blaze -- the standards driver's default since 2026-12-19 -- gives a
-calibration that records, per order, whether the blaze was divided out, with the
+a `fit_igrins_standard.py` run. Since 2026-12-19 the standards are fitted with
+the night's lamp blaze divided out, the driver's default; every published
+calibration was built without it and still applies unchanged. A blazed run gives
+a calibration that records, per order, whether the blaze was divided out, with the
 blaze's SHA-256; the science fit then divides the same blaze out of the same
 orders before the pattern, and saves it as `blaze` in the npz, where `observed`
 and `corrected` are in blaze-divided units. On DCT 2018 with the A0V source that
@@ -218,8 +218,10 @@ keep using it.
 ```bash
 UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py \
     --night 20181220 --objtype TAR --list
-# the standards run behind a calibration is fitted without the lamp blaze:
-#   fit_igrins_standard.py --spec <the night's standards> --blaze none ...
+# a new calibration comes from a standards run with the driver's defaults, which
+# divide out the night's lamp blaze:
+#   fit_igrins_standard.py --spec <the night's standards> --output-dir <standards run> ...
+# the published one below was built from ladder_a0v, fitted before the blaze default:
 UV_CACHE_DIR=.uv-cache uv run python scripts/build_igrins_calibration.py \
     --run-dir data/corrected/igrins/ladder_a0v --output data/calibration/igrins_dct2018_h.h5
 UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_science.py \
