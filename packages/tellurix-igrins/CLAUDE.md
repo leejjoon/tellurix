@@ -80,6 +80,30 @@ reweighting the order ends made it read K 8% *worse*. What is really left in K i
 with a 1.7% wider LSF; both miss cores by ~3 sigma) -- not the blaze, not
 flexure, not pattern leakage. Degree 5 on top of the blaze is worse than 9.
 
+**The blaze is on by default** (`--blaze auto`, since 2026-12-19): the driver
+uses the FlatBlaze in `data/calibration/` whose band and `named_with` night match
+the frames (`find_flat_blaze`, by what the file records, not its name), and says
+so, or warns when there is none. `--blaze none` reproduces a run made without
+one; the two `docs/igrins_*_run.sh` reruns pin it. An order the lamp gives no
+usable blaze for is, under `auto` only (`fit_one(..., blaze_fallback=True)`), fitted
+without one (`blaze_applied` false in its row) rather than dropped; a blaze named
+with `--blaze <file>` still drops it, so the `blazeB9_*` runs reproduce. Those are the deepest telluric orders
+(DCT 2018 K72-73, K89-95, H98, H121-124 -- 77 K and 48 H order-frames).
+**Science fits divide out no blaze**, so `NightCalibration.from_run` refuses to
+measure a pattern from a blazed run (refit the standards with `--blaze none`), and
+`--response-pattern` turns `auto` off, its master having been measured without one. Without the blaze, DCT 2018
+H117 -- two short fitted windows, the rest masked -- failed outright under
+L-BFGS-B: the log continuum dropped to ~0 over one window, where its gradient
+vanishes, and the jitter grew to 40x the noise; 8 of 9 frames "converged" at
+per-pixel z 40-83. TRF, or the blaze with either solver, fits them at z ~1.
+Every row now carries `jitter_over_noise` and `suspect` / `suspect_reason`
+(`flag_suspect_rows`: z > 5, or > 3x the median of the two orders either side in
+the same frame -- not other frames, which shared that failure). The jitter ratio
+is not itself a test: K92-94 sit near 30 on every run with z ~3. Without the
+blaze H104 of frame 0084 failed under both solvers too (z 33, 1.7 with it); with
+it the only suspect row of the night is H124 of frame 0100 (z 5.9), an order the
+lamp gives no blaze for.
+
 **What is left after blaze and pattern depends on the night's S/N, and some of
 it on the epoch -- do not generalize from one night**
 (`docs/igrins_residual_structure.md`, `analyze_igrins_residual_structure.py`).

@@ -345,8 +345,49 @@ def build_order_context(observation, number, settings: StandardFitSettings, path
     }
 
 
+MAXIMUM_Z_RMS = 5.0
+MAXIMUM_Z_OVER_NEIGHBOURS = 3.0
+
+
+def flag_suspect_rows(rows, maximum_z=MAXIMUM_Z_RMS,
+                      maximum_over_neighbours=MAXIMUM_Z_OVER_NEIGHBOURS, neighbours=2):
+    """Mark one frame's rows whose fit is not to be trusted, in place.
+
+    Convergence is no guarantee. On DCT 2018-12-20 H117, L-BFGS-B stopped with
+    the continuum ~20% low over one fitted window, where its log-continuum
+    gradient vanishes, and the jitter grew to 40x the noise to absorb the rest;
+    eight of nine frames reported success at per-pixel z 40-83 (TRF, or the
+    lamp blaze, fits them at z ~1). A row is suspect when its per-pixel z
+    exceeds ``maximum_z``, or ``maximum_over_neighbours`` times the median of
+    the ``neighbours`` orders either side in the same frame -- neighbours, not
+    other frames, because there the failure was shared by almost every frame.
+    Healthy rows reach z 3.6 in H and 3.5 in K on that night.
+
+    Sets ``suspect`` and ``suspect_reason`` on each row and its record.
+    """
+
+    ordered = sorted(rows, key=lambda r: r["order"])
+    z = np.asarray([r["residual_z_rms"] for r in ordered], dtype=float)
+    for index, row in enumerate(ordered):
+        reasons = []
+        if not np.isfinite(z[index]) or z[index] > maximum_z:
+            reasons.append(f"z {z[index]:.1f} > {maximum_z:g}")
+        around = [z[j] for j in range(max(0, index - neighbours),
+                                      min(len(ordered), index + neighbours + 1))
+                  if j != index and np.isfinite(z[j])]
+        if around and z[index] > maximum_over_neighbours * float(np.median(around)):
+            reasons.append(f"z {z[index]:.1f} > {maximum_over_neighbours:g}x neighbours "
+                           f"{float(np.median(around)):.2f}")
+        row["suspect"] = bool(reasons)
+        row["suspect_reason"] = "; ".join(reasons)
+        if "_record" in row:
+            row["_record"]["suspect"] = row["suspect"]
+            row["_record"]["suspect_reason"] = row["suspect_reason"]
+    return rows
+
+
 def fit_one(context, observation, settings: StandardFitSettings, objective, *, response=None,
-            write_arrays=True, blaze=None, output_dir=None):
+            write_arrays=True, blaze=None, blaze_fallback=False, output_dir=None):
     """Fit one order of one frame, reusing whatever the context already built.
 
     ``response`` is a fractional instrument-response correction for this order,
@@ -354,7 +395,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
     :func:`leave_one_out_patterns`). Dividing the flux and its uncertainty by
     ``1 + response`` is algebraically identical to multiplying the model by it,
     and needs no change to the forward model. ``blaze`` is a
-    :class:`FlatBlaze` to divide out first. With ``output_dir`` the order's
+    :class:`FlatBlaze` to divide out first; an order it gives no blaze for
+    raises unless ``blaze_fallback``, which fits that order without one. With ``output_dir`` the order's
     arrays are cached there as an npz.
 
     Returns the row and the objective -- the compiled one when it could be
@@ -399,9 +441,17 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         # roll-off a degree-9 polynomial cannot follow is most of what the
         # response pattern was absorbing (tellurix_igrins.flat).
         blaze_pixels = blaze.blaze_on(number, extracted.pixel)
-        if blaze_pixels is None:
+        # An order the lamp cannot give a blaze for -- untraced, or its light
+        # absorbed by the air it crossed -- is, under the fallback (the
+        # driver's --blaze auto), fitted without one rather than dropped.
+        # Those are the deepest telluric orders (DCT 2018: K72-73 water,
+        # K89-95 CO2, H98 and H121-124), the ones a run is least able to lose.
+        # A blaze named explicitly keeps the old refusal, so the published
+        # blazeB9_* runs reproduce.
+        if blaze_pixels is None and not blaze_fallback:
             raise RuntimeError(f"order {number} has no usable blaze in the {blaze.band} "
                                "flat (not traced, or the lamp's own absorption is too deep)")
+    if blaze_pixels is not None:
         usable_blaze = np.isfinite(blaze_pixels) & (blaze_pixels > 0.02)
         blaze_pixels = np.where(usable_blaze, blaze_pixels, 1.0)
         order = SpectralOrder(
@@ -603,6 +653,7 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         "v1": context["v1"], "v2": context["v2"],
         "pixels": int(mask.size), "grid_points": int(grid.size),
         "kept": int(mask.sum()), "reliable": int(reliable.sum()),
+        "blaze_applied": blaze_pixels is not None,
         "continuum_level_counts": float(level),
         "zenith_angle_deg": float(order.zenith_angle_deg),
         "airmass": float(1.0 / np.cos(np.radians(order.zenith_angle_deg))),
@@ -621,6 +672,10 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         "resolving_power_fitted": float(
             299792.458 / (2.3548200 * float(parameters.lsf_sigma_kms))),
         "log_jitter": float(parameters.log_jitter),
+        # The fitted jitter in units of the median pixel uncertainty. Not a
+        # failure test on its own: on K92-94 it sits near 30 on every run, the
+        # jitter absorbing deep-line model error in pixels the z below excludes.
+        "jitter_over_noise": float(np.exp(parameters.log_jitter)) / pixel_sigma,
         "continuum_coeffs": [float(c) for c in np.asarray(parameters.continuum_coeffs)],
         "pixel_sigma": pixel_sigma,
         "residual_rms": residual_rms,
@@ -660,6 +715,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         "stellar_velocity_kms": row["stellar_velocity_kms"],
         "wavelength_stretch": 0.0, "lsf_sigma_kms": row["lsf_sigma_kms"],
         "log_jitter": row["log_jitter"], "pixel_sigma": pixel_sigma,
+        "jitter_over_noise": row["jitter_over_noise"],
+        "blaze_applied": row["blaze_applied"],
         "residual_rms": residual_rms,
         "residual_rms_over_noise": row["residual_rms_over_noise"],
         "residual_z_rms": row["residual_z_rms"],

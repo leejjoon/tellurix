@@ -10,7 +10,7 @@ specs() { S=""; for f in $FRAMES; do S="$S data/igrins/$f/SDC$1_$f.spec.fits"; d
 fit() { # band orders flag outdir
   ORD=""; [ -n "$2" ] && ORD="--orders $2"
   CUDA_VISIBLE_DEVICES=$GPU UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_standard.py --spec $(specs $1) \
-    --profile $PROFILE --stellar data/stellar/a0v_payne_zero_hk.npz --vsini-kms 150 \
+    --profile $PROFILE --stellar data/stellar/a0v_payne_zero_hk.npz --vsini-kms 150 --blaze none \
     $ORD $3 --output-dir $D/$4 > $D/$4.log 2>&1 || echo "FAILED $4"
   echo "done $4"
 }

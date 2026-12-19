@@ -335,3 +335,33 @@ class FlatBlaze:
             return cls(band=text(handle.attrs["band"]), orders=orders,
                        source=json.loads(text(handle.attrs["source"])),
                        lamp_absorption=absorption)
+
+
+def blaze_night(blaze: FlatBlaze) -> str | None:
+    """The night (YYYYMMDD) a blaze belongs to, from the spectrum it was named with."""
+
+    named = Path(str(blaze.source.get("named_with", ""))).name
+    parts = named.split("_")
+    return parts[1] if len(parts) > 2 and parts[1].isdigit() and len(parts[1]) == 8 else None
+
+
+def find_flat_blaze(directory: str | Path, band: str, night: str) -> Path | None:
+    """The one FlatBlaze in ``directory`` for this band and night, or None.
+
+    Matched on what the file records -- its band and the night of the spectrum
+    it was named with -- never on its file name. Two candidates is an error
+    rather than a guess: they would be two different blazes of one night.
+    """
+
+    matches = []
+    for path in sorted(Path(directory).glob("*.h5")):
+        try:
+            blaze = FlatBlaze.load(path)
+        except (ValueError, KeyError, OSError):
+            continue
+        if blaze.band == band and blaze_night(blaze) == night:
+            matches.append(path)
+    if len(matches) > 1:
+        raise ValueError(f"{len(matches)} {band} blazes for night {night} in {directory}: "
+                         + ", ".join(p.name for p in matches))
+    return matches[0] if matches else None

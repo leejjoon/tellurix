@@ -10,6 +10,8 @@ import tellurix  # noqa: F401
 
 from .flat import (
     FlatBlaze,
+    blaze_night,
+    find_flat_blaze,
 )
 from .night import (
     MasterPattern,
@@ -38,11 +40,15 @@ from .igrins import (
     surface_conditions,
     zenith_angle_deg,
 )
-from .standard import StandardFitSettings, build_order_context, fit_one, summary_paths
+from .standard import (StandardFitSettings, build_order_context, fit_one, flag_suspect_rows,
+                       summary_paths)
 
 __all__ = [
     "continuum_level",
     "FlatBlaze",
+    "blaze_night",
+    "find_flat_blaze",
+    "flag_suspect_rows",
     "format_wat2_cards",
     "hydrogen_series_um",
     "identify_orders",

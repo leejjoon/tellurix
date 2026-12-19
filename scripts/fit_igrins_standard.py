@@ -123,10 +123,11 @@ def main() -> None:
                              "0 disables the guard and invalidates the residual as a test.")
     parser.add_argument("--fixed-pattern-min-frames", type=int, default=5,
                         help="below this many frames the pattern is too noisy to be a calibration")
-    parser.add_argument("--blaze", type=Path, default=None,
+    parser.add_argument("--blaze", default="auto",
                         help="a FlatBlaze (build_igrins_flat_blaze.py) to divide out before "
-                             "fitting, so the continuum only models the lamp-to-star colour; "
-                             "pair it with a low --continuum-degree")
+                             "fitting, so the continuum only models the lamp-to-star colour. "
+                             "'auto' (default) uses the one in data/calibration recorded for "
+                             "this night and band, if any; 'none' fits without")
     parser.add_argument("--response-pattern", type=Path, default=None,
                         help="a MasterPattern (build_igrins_master_pattern.py) to divide out "
                              "instead of the night's own leave-one-out pattern -- for a night "
@@ -200,6 +201,37 @@ def main() -> None:
 
     observations = [read_igrins_observation(path) for path in args.spec]
     flat_blaze = None
+    # Without the blaze, a degree-9 log continuum has to bend through the
+    # order-end roll-off and across the gaps the masks leave, and on DCT 2018
+    # H117 it failed outright (z 40-83 in eight of nine frames under L-BFGS-B,
+    # ~1 with the blaze). So a night's own blaze is used whenever one exists.
+    if args.blaze == "auto" and args.response_pattern is not None:
+        # A master pattern was measured on standards fitted without a blaze;
+        # dividing out both would take the order-end roll-off out twice.
+        print("--response-pattern given: fitting without a lamp blaze, as the master "
+              "pattern was measured")
+        args.blaze = "none"
+    # Only a blaze the driver chose may skip orders it cannot cover; one named
+    # explicitly refuses them, as it always has.
+    blaze_fallback = args.blaze == "auto"
+    if args.blaze == "auto":
+        from tellurix_igrins import find_flat_blaze
+
+        nights = {o.path.name.split("_")[1] for o in observations}
+        bands = {o.band for o in observations}
+        found = (find_flat_blaze(root / "data/calibration", bands.pop(), nights.pop())
+                 if len(nights) == 1 and len(bands) == 1 else None)
+        if found is None:
+            print("no lamp blaze for this night and band in data/calibration: fitting without "
+                  "one (build it with build_igrins_flat_blaze.py, or pass --blaze none to "
+                  "silence this)")
+        else:
+            print(f"lamp blaze: {found.relative_to(root)}")
+        args.blaze = found
+    elif args.blaze == "none":
+        args.blaze = None
+    else:
+        args.blaze = Path(args.blaze)
     if args.blaze is not None:
         from tellurix_igrins import FlatBlaze
 
@@ -279,7 +311,8 @@ def main() -> None:
             try:
                 row, objective = fit_one(context, observation, settings, objective,
                                          write_arrays=not args.fixed_pattern,
-                                         blaze=flat_blaze, output_dir=args.output_dir)
+                                         blaze=flat_blaze, blaze_fallback=blaze_fallback,
+                                         output_dir=args.output_dir)
             except (RuntimeError, ValueError) as exc:
                 failures[id(observation)].append({"order": number, "error": str(exc)})
                 print(f"  order {number:3d}  {observation.path.name[5:18]}  skipped: {exc}")
@@ -311,6 +344,7 @@ def main() -> None:
                 try:
                     row, objective = fit_one(context, observation, settings, objective,
                                              response=pattern, blaze=flat_blaze,
+                                             blaze_fallback=blaze_fallback,
                                              output_dir=args.output_dir)
                 except (RuntimeError, ValueError) as exc:
                     failures[id(observation)].append({"order": number, "error": str(exc)})
@@ -335,6 +369,10 @@ def main() -> None:
 
     builder.shutdown()
     elapsed = time.time() - started
+    from tellurix_igrins import flag_suspect_rows
+
+    for observation in observations:
+        flag_suspect_rows(results[id(observation)])
     for observation in observations:
         rows = [{k: v for k, v in row.items() if not k.startswith("_")}
                 for row in sorted(results[id(observation)], key=lambda r: r["order"])]
@@ -389,6 +427,9 @@ def main() -> None:
             ratio = np.array([r["residual_rms_over_noise"] for r in rows])
             print(f"\n{stem}: {len(rows)} orders, median rms/sigma {np.median(ratio):.2f}, "
                   f"range {ratio.min():.2f}-{ratio.max():.2f}")
+            for r in rows:
+                if r["suspect"]:
+                    print(f"  suspect: order {r['order']}  {r['suspect_reason']}")
 
     record_rows = [r["_record"] for rows in results.values() for r in rows]
     if record_rows:
@@ -416,6 +457,12 @@ def main() -> None:
             row["_record"]["correlation"] = correlation
         run, inputs = run_provenance(Path(__file__), paths, settings, observations,
                                      root / args.profile)
+        if args.blaze is not None:
+            # Chosen by the driver under --blaze auto, so pinned like any input.
+            from tellurix import file_sha256
+
+            inputs["blaze"] = str(args.blaze)
+            inputs["blaze_sha256"] = file_sha256(args.blaze)
         record_path = args.record or (
             args.output_dir / f"record{args.summary_suffix}.h5")
         record_path.parent.mkdir(parents=True, exist_ok=True)
@@ -460,6 +507,9 @@ def main() -> None:
                            ("surface_humidity_percent", "f8"),
                            ("response_pattern_rms", "f8"),
                            ("residual_z_rms", "f8"),
+                           ("jitter_over_noise", "f8"),
+                           ("suspect", "?"), ("suspect_reason", "S128"),
+                           ("blaze_applied", "?"),
                            ("reused_compilation", "?")),
         )
         print(f"wrote {record_path} ({record_path.stat().st_size / 1e6:.2f} MB)")
@@ -469,6 +519,9 @@ def main() -> None:
     print(f"\n{fitted} order-frames in {elapsed:.0f} s ({elapsed / max(fitted, 1):.1f} s each); "
           f"{reused} reused a compilation; per-order setup took {setup_total:.0f} s, "
           "mostly overlapped with the fits")
+    suspect = sum(1 for rows in results.values() for r in rows if r["suspect"])
+    print(f"{suspect} suspect order-frame(s)" + (" -- see 'suspect' above and in the record"
+                                                if suspect else ""))
 
 
 if __name__ == "__main__":

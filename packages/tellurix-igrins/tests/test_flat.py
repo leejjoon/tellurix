@@ -90,3 +90,25 @@ def test_the_blend_is_narrow_at_the_ends_and_wide_inside():
     assert np.allclose(blended[inside], wide[inside])
     red_end = (x > lit.max() - 60) & (x <= lit.max())
     assert np.allclose(blended[red_end], narrow[red_end])
+
+
+def test_a_night_finds_its_own_blaze_by_what_the_file_records(tmp_path):
+    from tellurix_igrins import blaze_night, find_flat_blaze
+
+    x = np.arange(NX, dtype=float)
+    for band, night, name in (("H", "20181220", "a.h5"), ("K", "20181220", "b.h5"),
+                              ("H", "20151201", "c.h5")):
+        FlatBlaze(band=band, orders={109: _blaze(x)},
+                  source={"named_with": f"/x/SDC{band}_{night}_0100.spec.fits"}
+                  ).save(tmp_path / name)
+    (tmp_path / "not_a_blaze.h5").write_bytes(b"")
+
+    assert blaze_night(FlatBlaze.load(tmp_path / "a.h5")) == "20181220"
+    # Named for neither, found by band and night alone.
+    assert find_flat_blaze(tmp_path, "H", "20181220") == tmp_path / "a.h5"
+    assert find_flat_blaze(tmp_path, "K", "20181220") == tmp_path / "b.h5"
+    assert find_flat_blaze(tmp_path, "K", "20151201") is None
+    FlatBlaze(band="H", orders={109: _blaze(x)},
+              source={"named_with": "SDCH_20181220_0033.spec.fits"}).save(tmp_path / "d.h5")
+    with pytest.raises(ValueError, match="2 H blazes"):
+        find_flat_blaze(tmp_path, "H", "20181220")

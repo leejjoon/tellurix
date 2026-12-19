@@ -150,6 +150,12 @@ class NightCalibration:
         if "order_number" not in pages.dtype.names:
             raise ValueError(f"{record_path} names orders by row; run "
                              "scripts/migrate_igrins_order_names.py on it first")
+        # A science fit divides out no blaze, so a pattern measured on
+        # blaze-divided standards -- the third of the response the blaze left
+        # -- would leave the rest of it in the science spectrum.
+        if text(config.get("blaze", "")) and master is None and cache_dir is not None:
+            raise ValueError(f"{record_path} divided out a lamp blaze, which science fits do "
+                             "not; refit the standards with --blaze none for a calibration")
         excluded = {str(f) for f in exclude}
         pages = pages[[text(f) not in excluded for f in pages["frame"]]]
         bands = {text(b) for b in pages["band"]}
