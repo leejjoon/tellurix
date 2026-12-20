@@ -52,18 +52,30 @@ both compiles cold and warm on their own caches:
 | K (261 order-frames) | 252 s | 211 s | 148 s | 96 s |
 | H (273 order-frames) | 354 s | 300 s | 176 s | 116 s |
 
-The stages themselves go from 72 s to 18 s (K) and 117 s to 23 s (H) of summed
-per-frame time; what is left of a night is setup, compiles and the products. On
-eight band-nights (DCT 2018 with and without the blaze, McDonald 2015-12-01, the
-A0V source) LM leaves as few or fewer rows unconverged (K 9/8/0/5 against
-9/11/1/8, H 7/2/5/11 against 12/13/6/12), at the same median z to four digits.
-Of 1,930 rows, 3 end higher than TRF by more than 0.5 (at most 0.66: H116 once,
-H104 twice, their columns within 0.03) and 3 lower (by up to 4.2); the largest
-effective-transmission change, 0.6 sigma, is a row TRF left at its evaluation cap.
-How much of that is batching rather than the loop staying on the device was not
-separated on a whole night. A vmapped loop runs to its slowest frame; on a
-40-order-frame slice the stages took 2.6 s batched against 4.0 s one frame at a
-time, the latter including the solver's compile.
+(These DCT runs glob `data/igrins/20181220_*`, which now holds the science frame
+0059, LkCa 15, beside the ten standards -- both solvers alike.) The saving is the
+stages: summed per frame, one pass's take 74 s against 15-18 s in K and 104-114 s
+against 22 s in H, and a night makes two passes; setup, compiles and the products
+are unchanged. The LM stage time includes the solver's own compile, which TRF has
+none of. How much is batching rather than the loop staying on the device was not
+separated; a vmapped loop runs to its slowest frame.
+
+On eight band-nights (DCT 2018 with and without the blaze, McDonald 2015-12-01, the
+A0V source) the median z agrees to four digits. Unconverged rows: K 9/8/0/5
+against TRF's 9/11/1/8, H 7/2/5/11 against 12/13/6/12 -- within the run-to-run
+scatter (a warm TRF rerun moved 9 to 7 in K and 12 to 15 in H) except H without the
+blaze, where TRF hit its evaluation cap on rows LM finished. Of 1,930 rows, 3 end
+higher than TRF by more than 0.5 and 3 lower (by up to 4.2). The three higher
+(at most 0.66) are H104 on McDonald twice, columns equal to 1e-4 and both solvers
+converged, apart along the degree-9 continuum's ill-conditioned direction
+(coefficients 2% apart in a cancelling pattern), and DCT H116 frame 0100, CO2 0.657
+against 0.724 with a formal error of 0.68. The largest column differences are in
+columns the order barely constrains: McDonald H116 frame 0115, CO2 at its -2 bound
+against -0.887 (objective 0.07 lower under LM), and DCT H118 frame 0059 without the
+blaze, CO2 1.82 against 0.94 (error 0.58). The largest effective-transmission
+change, 0.6 sigma, is a row TRF left at its evaluation cap. Formal errors agree
+where both exist (H2O, 5th-95th percentile of the ratio 0.999-1.000), and LM leaves
+fewer rows without a covariance (16 against 40).
 
 The first version lost K95 (degree-9 continuum under deep CO2): a coefficient at
 its bound with an inward gradient but an outward Gauss-Newton step was released,

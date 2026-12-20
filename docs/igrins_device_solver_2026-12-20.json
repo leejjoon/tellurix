@@ -52,7 +52,7 @@
    "continuum_at_bound_rows": 67,
    "constant_term_at_bound_rows": 47,
    "blaze_applied_rows": 176,
-   "note": "DCT 2018-12-20, all standards, data/profiles/dct_2018.csv, --h2o-pressure-shift aer, the lamp blaze (--blaze auto); the *_warm runs repeat the run before them on its own compilation cache. dct_K_trf (no _blaze) adds --blaze none. trf runs at 30041b8. Every lm run in this report used the solver of 363e4c2; its commit field reads 30041b8 because the field matches only the driver and standard.py, which 363e4c2 did not change"
+   "note": "DCT 2018-12-20, data/igrins/20181220_* (the ten standards and the science frame 0059, LkCa 15), data/profiles/dct_2018.csv, --h2o-pressure-shift aer, the lamp blaze (--blaze auto); the *_warm runs repeat the run before them on its own compilation cache. dct_K_trf (no _blaze) adds --blaze none. trf runs at 30041b8. Every lm run in this report used the solver of 363e4c2; its commit field reads 30041b8 because the field matches only the driver and standard.py, which 363e4c2 did not change"
   },
   {
    "label": "dct_K_trf_blaze_warm",
