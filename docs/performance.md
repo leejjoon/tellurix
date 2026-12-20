@@ -36,18 +36,44 @@ solver the commits are worth 1.37x in K and 1.36x in H:
 - **Under TRF the covariance is the expected Hessian** from the residual Jacobian
   (a5e745a), so the 1.25 s Hessian compile per order is gone.
 
-**Batching frames was measured, not built** (2026-12-20). The TRF K night spends
-about 60 s of row time per pass in its three stages, 18k iterations at ~3.4 ms each,
-and makes two passes. `benchmarks/igrins_batch_probe.py` times one order's
-residual and Jacobian: 1.0-1.1 ms per frame one at a time, 0.31-0.33 ms per frame for all ten
-frames in one vmapped call (K80, 19 parameters, 2043 pixels). So only ~1 ms of
-each 3.4 ms iteration is the model, and batching the evaluations behind scipy's
-solver would save about a fifth of the fitting time, some 25 s of the night. The
-rest is scipy's own work on the host. The large gain needs the solver on the device:
-a bounded Levenberg-Marquardt under `lax.while_loop`, vmapped over an order's
-frames, could bring the stages from ~120 s to a few seconds. It would not reproduce
-scipy's TRF iterate for iterate, so it needs the same night-by-night validation
-TRF had before becoming the default.
+**The solver on the device** (2026-12-20, `--solver lm`, opt-in). A TRF
+iteration on an IGRINS K order costs ~3.4 ms, of which the model's residual and
+Jacobian are ~1 ms; the rest is scipy on the host
+(`benchmarks/igrins_batch_probe.py`: 1.0-1.1 ms per frame one at a time, 0.31-0.33
+ms per frame vmapped over ten). `tellurix.levenberg_marquardt` is a bounded
+Levenberg-Marquardt written as one `lax.while_loop`, and `tellurix.fit_orders`
+vmaps it over an order's frames, each with its own start, bounds and free set
+(`tellurix_igrins.fit_frames` runs every stage of an order's frames as one call).
+Over the TRF runs' band-nights (`docs/igrins_device_solver_2026-12-20.json`), with
+both compiles cold and warm on their own caches:
+
+| DCT 2018, lamp blaze | TRF cold | TRF warm | LM cold | LM warm |
+|---|---|---|---|---|
+| K (261 order-frames) | 252 s | 211 s | 148 s | 96 s |
+| H (273 order-frames) | 354 s | 300 s | 176 s | 116 s |
+
+The stages themselves go from 72 s to 18 s (K) and 117 s to 23 s (H) of summed
+per-frame time; what is left of a night is setup, compiles and the products. On
+eight band-nights (DCT 2018 with and without the blaze, McDonald 2015-12-01, the
+A0V source) LM leaves as few or fewer rows unconverged (K 9/8/0/5 against
+9/11/1/8, H 7/2/5/11 against 12/13/6/12), at the same median z to four digits.
+Of 1,930 rows, 3 end higher than TRF by more than 0.5 (at most 0.66: H116 once,
+H104 twice, their columns within 0.03) and 3 lower (by up to 4.2); the largest
+effective-transmission change, 0.6 sigma, is a row TRF left at its evaluation cap.
+How much of that is batching rather than the loop staying on the device was not
+separated on a whole night. A vmapped loop runs to its slowest frame; on a
+40-order-frame slice the stages took 2.6 s batched against 4.0 s one frame at a
+time, the latter including the solver's compile.
+
+The first version lost K95 (degree-9 continuum under deep CO2): a coefficient at
+its bound with an inward gradient but an outward Gauss-Newton step was released,
+its step clipped, and the clipped step went uphill in the model, so every other
+step was rejected and six frames ran out of 1000 evaluations, up to 12 short of
+TRF's minimum. Geodesic acceleration, current-diagonal scaling and fixed damping
+factors did not help. Holding any parameter whose step points out of the box and
+solving again (projected Newton), and taking the step shortened to the first bound
+when the model prefers it to the clipped one, reach TRF's minimum on all seven
+frames, in 47-145 accepted steps of the columns stage against TRF's 127-885.
 
 **The solver.** `--solver trf` (bounded least squares, ef855cf; opt-in when
 measured, the default since 2026-12-20) takes about a tenth of L-BFGS-B's iterations (K: 18k against
