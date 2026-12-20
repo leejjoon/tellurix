@@ -94,3 +94,19 @@ def test_the_fit_uses_lbfgsb_unless_told_otherwise():
     assert StandardFitSettings(solver="trf").solver == "trf"
     with pytest.raises(ValueError, match="unknown solver"):
         StandardFitSettings(solver="newton")
+
+
+def test_a_fit_far_off_its_neighbours_or_the_noise_is_suspect():
+    from tellurix_igrins import flag_suspect_rows
+
+    z = {113: 1.0, 114: 1.2, 115: 0.9, 116: 0.8, 117: 58.8, 118: 1.2, 119: 3.6, 120: 1.1,
+         121: 1.0, 122: 1.3, 123: 2.5}
+    rows = [{"order": n, "residual_z_rms": v, "_record": {}} for n, v in z.items()]
+    flag_suspect_rows(rows)
+    flagged = {r["order"]: r["suspect_reason"] for r in rows if r["suspect"]}
+
+    assert set(flagged) == {117, 119}
+    assert "> 5" in flagged[117] and "neighbours" in flagged[117]
+    # 3.6 is a healthy H row by the absolute rule; only its neighbours (~1.1) mark it.
+    assert flagged[119].startswith("z 3.6 > 3x neighbours")
+    assert all(r["_record"]["suspect"] == r["suspect"] for r in rows)

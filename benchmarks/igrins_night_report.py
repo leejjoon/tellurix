@@ -70,8 +70,9 @@ def run_summary(label, directory, commits):
         "directory_name": directory.name,
         "created": attrs.get("created"),
         "jax": attrs.get("jax"),
-        "commit": (driver[-1] if driver and fitter and driver[-1] in fitter
-                   else "uncommitted"),
+        # The first commit (in --commits order) whose driver and fitter both
+        # match: the commit that introduced this code.
+        "commit": next((c for c in driver if c in fitter), "uncommitted"),
         "driver_commits": driver, "fitter_commits": fitter,
         "solver": config.get("solver", "lbfgsb (before the choice existed)"),
         "blaze": bool(config.get("blaze", "") not in ("", "None")),
@@ -89,6 +90,12 @@ def run_summary(label, directory, commits):
                    for k, v in stages.items()},
         "continuum_at_bound_rows": int(sum(any(a.startswith("continuum_") for a in r["at_bound"])
                                            for r in rows.values())),
+        # The constant term separately: its bound is (-2, 2), the others' the
+        # rule's continuum_bound, and it is the one that binds once a blaze
+        # has been divided out.
+        "constant_term_at_bound_rows": int(sum("continuum_0" in r["at_bound"]
+                                               for r in rows.values())),
+        "blaze_applied_rows": int(sum(bool(r.get("blaze_applied")) for r in rows.values())),
     }
 
 

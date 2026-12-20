@@ -10,7 +10,10 @@ method is what it is -- which parameters carry over and which must be refitted
 A science target has no telluric standard of its own. Its telluric model comes
 from the night's A0V standards, per physical echelle order
 (`tellurix.NightCalibration`, built by `scripts/build_igrins_calibration.py` from
-a `fit_igrins_standard.py` run):
+a `fit_igrins_standard.py` run made with `--blaze none` -- the science fit divides
+out no lamp blaze, so a calibration from blaze-divided standards would leave most
+of the instrument response in the science spectrum, and the build refuses one;
+the standards driver divides out the night's blaze by default since 2026-12-19):
 
 - dry columns, LSF and velocity zero point: the median over the standards;
 - water: linear in time between standards, flat outside them;
@@ -206,6 +209,8 @@ keep using it.
 ```bash
 UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py \
     --night 20181220 --objtype TAR --list
+# the standards run behind a calibration is fitted without the lamp blaze:
+#   fit_igrins_standard.py --spec <the night's standards> --blaze none ...
 UV_CACHE_DIR=.uv-cache uv run python scripts/build_igrins_calibration.py \
     --run-dir data/corrected/igrins/ladder_a0v --output data/calibration/igrins_dct2018_h.h5
 UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_science.py \

@@ -245,7 +245,15 @@ class OrderObjective:
     free set, and the optimizer's rescaling outside. Those are exactly what
     changes between stages, so one instance passed to every stage of a page
     replaces N compilations with one.
+
+    ``jitter`` is the form of the extra noise the likelihood fits: ``"constant"``
+    adds exp(2 log_jitter) to every pixel's variance, ``"proportional"`` adds
+    (exp(log_jitter) * model)**2 -- a fractional error, the form a stellar or
+    instrumental mismatch that multiplies the spectrum takes, and one that
+    reads the same whether a blaze was divided out of the data or not.
     """
+
+    JITTER_FORMS = ("constant", "proportional")
 
     def __init__(
         self,
@@ -253,7 +261,17 @@ class OrderObjective:
         order: SpectralOrder,
         continuum_size: int,
         stellar_broadening: bool = False,
+        jitter: str = "constant",
     ) -> None:
+        if jitter not in self.JITTER_FORMS:
+            raise ValueError(f"jitter must be one of {self.JITTER_FORMS}, not {jitter!r}")
+        self.jitter = jitter
+        proportional = jitter == "proportional"
+
+        def extra_variance(prediction, log_jitter):
+            scale = jnp.exp(2.0 * jnp.asarray(log_jitter))
+            return scale * prediction**2 if proportional else scale
+
         self.model = model
         self.order = order
         self.codec = _ParameterCodec(
@@ -279,7 +297,7 @@ class OrderObjective:
         ) -> jnp.ndarray:
             parameters = self.codec.unpack(vector)
             prediction = model.predict(order, parameters, zenith_angle_deg=zenith_angle_deg)
-            variance = uncertainty**2 + jnp.exp(2.0 * jnp.asarray(parameters.log_jitter))
+            variance = uncertainty**2 + extra_variance(prediction, parameters.log_jitter)
             # Dividing inside the logarithm removes a parameter-independent
             # constant. L-BFGS-B uses relative objective reduction to stop, and
             # the large negative normalization term otherwise causes premature
@@ -320,7 +338,7 @@ class OrderObjective:
         ) -> jnp.ndarray:
             parameters = self.codec.unpack(vector)
             prediction = model.predict(order, parameters, zenith_angle_deg=zenith_angle_deg)
-            jitter = jnp.exp(2.0 * jnp.asarray(parameters.log_jitter))
+            jitter = extra_variance(prediction, parameters.log_jitter)
             whitened = (jnp.where(mask, flux, 0.0) - prediction) / jnp.sqrt(uncertainty**2 + jitter)
             normalization = jnp.sqrt(jnp.log1p(jitter / uncertainty**2))
             return jnp.concatenate([jnp.where(mask, whitened, 0.0),
@@ -478,6 +496,8 @@ class OrderObjective:
         """
         vector = np.asarray(vector, dtype=float)
         pixels = int(np.asarray(self._data[0]).size)
+        if self.jitter == "proportional":
+            return self._fisher_from_both_blocks(vector, pixels)
         whitened = np.array(self.jacobian(vector)[:pixels])
         jitter = self.codec.names.index("log_jitter")
         whitened[:, jitter] = 0.0
@@ -487,6 +507,20 @@ class OrderObjective:
         fraction = 2.0 * jitter_variance / (uncertainty**2 + jitter_variance)
         information[jitter, jitter] = 0.5 * float(np.sum(np.where(mask, fraction**2, 0.0)))
         return information
+
+    def _fisher_from_both_blocks(self, vector: np.ndarray, pixels: int) -> np.ndarray:
+        # A proportional jitter puts the model into the variance, so every
+        # parameter moves both the mean and the variance and the information
+        # has cross terms: sum dmu dmu^T / v + 1/2 sum g g^T, g = dv / v. Both
+        # come out of the residual Jacobian's two blocks. With n = sqrt(log(v /
+        # sigma**2)), dn = g / (2 n), so g = 2 n dn; with r = (f - mu) / sqrt(v),
+        # dr = -dmu / sqrt(v) - r g / 2, so dmu / sqrt(v) = -(dr + r g / 2).
+        residual = self.residuals(vector)
+        jacobian = self.jacobian(vector)
+        r, n = residual[:pixels, None], residual[pixels:, None]
+        g = 2.0 * n * jacobian[pixels:]
+        mean = -(jacobian[:pixels] + 0.5 * r * g)
+        return mean.T @ mean + 0.5 * g.T @ g
 
 
 def log_continuum_start(

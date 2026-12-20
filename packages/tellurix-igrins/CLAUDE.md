@@ -22,10 +22,13 @@ UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_fit.py --summary <
 ```
 
 Science frames (see `docs/igrins_science.md`) are corrected against a night's
-calibration, built once from that night's standards run:
+calibration, built once from that night's standards run -- fitted with `--blaze
+none`, because the science fit divides out no blaze and `from_run` refuses a
+blazed run:
 
 ```bash
 UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py --night 20181220 --objtype TAR --list
+UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_standard.py --spec <the night's standards> --blaze none --output-dir <standards run> ...
 UV_CACHE_DIR=.uv-cache uv run python scripts/build_igrins_calibration.py --run-dir <standards run> --output data/calibration/<night>_<band>.h5
 UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_science.py --spec <SDCH and SDCK of the frames> --calibration <H.h5> <K.h5> --clip-sigma 3 --dry-shift
 UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_science.py --runs <output dirs> --output docs/<report>.json
@@ -79,6 +82,70 @@ reweighting the order ends made it read K 8% *worse*. What is really left in K i
 +2-3% inside deep lines, a Gaussian-LSF trade (the blaze fit balances the cores
 with a 1.7% wider LSF; both miss cores by ~3 sigma) -- not the blaze, not
 flexure, not pattern leakage. Degree 5 on top of the blaze is worse than 9.
+
+**The blaze is on by default** (`--blaze auto`, since 2026-12-19): the driver
+uses the FlatBlaze in `data/calibration/` whose band and `named_with` night match
+the frames (`find_flat_blaze`, by what the file records, not its name), and says
+so, or warns when there is none. `--blaze none` reproduces a run made without
+one; the two `docs/igrins_*_run.sh` reruns pin it. An order the lamp gives no
+usable blaze for is, under `auto` only (`fit_one(..., blaze_fallback=True)`), fitted
+without one (`blaze_applied` false in its row) rather than dropped; a blaze named
+with `--blaze <file>` still drops it, so the `blazeB9_*` runs reproduce. Those are the deepest telluric orders
+(DCT 2018 K72-73, K89-95, H98, H121-124 -- 77 K and 48 H order-frames).
+**Science fits divide out no blaze**, so `NightCalibration.from_run` refuses to
+measure a pattern from a blazed run (refit the standards with `--blaze none`), and
+`--response-pattern` turns `auto` off, its master having been measured without one. Without the blaze, DCT 2018
+H117 -- two short fitted windows, the rest masked -- failed outright under
+L-BFGS-B: the log continuum dropped to ~0 over one window, where its gradient
+vanishes, and the jitter grew to 40x the noise; 8 of 9 frames "converged" at
+per-pixel z 40-83. TRF, or the blaze with either solver, fits them at z ~1.
+Every row now carries `jitter_over_noise` and `suspect` / `suspect_reason`
+(`flag_suspect_rows`: z > 5, or > 3x the median of the two orders either side in
+the same frame -- not other frames, which shared that failure). The jitter ratio
+is not itself a test: K92-94 sit near 30 on every run with z ~3. Without the
+blaze H104 of frame 0084 failed under both solvers too (z 33, 1.7 with it); with
+it the only suspect row of the night is H124 of frame 0100 (z 5.9), an order the
+lamp gives no blaze for.
+
+The runs behind these numbers are in `docs/igrins_blaze_default.json`
+(`benchmarks/igrins_night_report.py`, each run named by commit). With TRF on DCT
+2018 the blaze takes median z from 1.476 to 1.216 (H) and from 1.493 to 1.391
+(K). Three things that night shows, and one it does not:
+
+- **The suspect rule's z > 5 does not transfer to a high-S/N night.** On McDonald
+  2015-12-01 (S/N 160-1050) it flags 61 of 346 rows under either solver, 58 by
+  z > 5 alone, piled into the chi Tau frames: frame 0115 (S/N ~1000) has median
+  z 5.0 (H) and 5.5 (K) and 29 flags, while the two S/N ~200 frames sit at
+  median z 1.0-1.3 with one flag each, both in H. z grows with S/N where the model's own error dominates, so an
+  absolute threshold measures S/N, not failure. The neighbour rule flagged only
+  H124. Read `suspect` on such a night by its reason; a threshold relative to the
+  frame's own median z is the obvious fix and is not made.
+- **With the blaze the constant continuum term binds.** `continuum_0` (bound +-2,
+  not the rule's `continuum_bound`) ends on its bound in 138 of 248 H rows with
+  TRF against 81 without the blaze, mostly at +2; its median is +1.45 because the
+  even Chebyshev terms do not average to zero over the order. Rows on the bound
+  fit no worse (median z 1.19 against 1.28), so it costs nothing measurable here,
+  but a continuum prior (the next idea for H117-like failures) should start from
+  the bound and the normalization, not from a missing prior.
+- **TRF holds on a second epoch.** On McDonald 2015-12-01 it leaves 6 H and 1 K
+  rows unconverged against L-BFGS-B's 48 and 54, at the same median z, in 71-75%
+  of the wall time. Every large column change between the two solvers (K74, K94, up to
+  2.2 in log scale) is a row L-BFGS-B left unconverged and TRF fitted lower.
+- **What neither night tests is the A0V source** (`--stellar`), which is still
+  untried under TRF; until it is, L-BFGS-B stays the default.
+
+**`--jitter proportional` is opt-in and not the default** (variance sigma^2 +
+(j model)^2, a fractional error; `OrderObjective(jitter=)`). Tried on DCT 2018,
+2026-12-19, against the constant jitter. With the blaze (TRF) it is no better
+anywhere: median z 1.217 against 1.216 (H) and 1.419 against 1.391 (K), with 64 H
+and 73 K rows worse by more than 0.05 and none better. The losses are the deep
+orders (H121-124, K86-93), because a jitter that vanishes where the model is dark
+weights line cores the model misses. It also leaves more rows unconverged, and K
+CO2 scatters twice as much from frame to frame (0.016 against 0.008). Without the
+blaze it fixes H117 under L-BFGS-B (z 56 to 0.95) but breaks H104 of frame 0084
+(z 127) and H99 of frame 0108 (z 52), with 116 rows unconverged against 87. The
+blaze with a constant jitter is the only setup with no outright failure on this
+night.
 
 **What is left after blaze and pattern depends on the night's S/N, and some of
 it on the epoch -- do not generalize from one night**

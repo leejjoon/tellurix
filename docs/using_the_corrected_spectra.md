@@ -103,7 +103,7 @@ wavelength and, for IGRINS, descending detector column.
 | `continuum` | the **fitted** Chebyshev — instrument and normalisation, *not* the star's continuum |
 | `stellar_continuum` | the stellar model's own physical continuum, where the model ships one |
 | `residual` | `observed - model_flux` |
-| `mask` | True where a pixel was fitted |
+| `mask` | True where a pixel was fitted. Outside it, `corrected`, `model_flux`, `stellar_only`, `continuum` and `residual` are NaN in IGRINS standards runs made since 2026-12-19; older runs and science runs hold the fitted polynomial's extrapolation there, which reaches 1e10 and more -- never read them without `mask` or `reliable` |
 | `reliable` | `mask` and transmission above 0.15 — **use this to select pixels** |
 
 **The Arcturus `.npz` is laid out differently**: it is `fit_window`'s cache, in

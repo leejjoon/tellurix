@@ -10,7 +10,7 @@ NU = np.linspace(6000.0, 6080.0, 400)
 TRUE_PATTERN = 0.02 * np.sin(np.linspace(0.0, 3.0, NU.size))
 
 
-def _night(tmp_path, frames=5, with_cache=True):
+def _night(tmp_path, frames=5, with_cache=True, blaze=""):
     """A record of ``frames`` standards over one H order, and its npz cache."""
 
     rng = np.random.default_rng(1)
@@ -34,7 +34,7 @@ def _night(tmp_path, frames=5, with_cache=True):
                      continuum=np.ones_like(NU), mask=np.ones(NU.size, bool),
                      response_pattern=applied)
     record = write_record(
-        tmp_path / "record.h5", run={}, config={"resolving_power": 45000.0},
+        tmp_path / "record.h5", run={}, config={"resolving_power": 45000.0, "blaze": blaze},
         physics={}, inputs={"profile": "x.csv"},
         parameter_names=["CH4", "CO2", "H2O"], species=["CH4", "CO2", "H2O"], pages=pages,
         continuum_degree=2, key_fields=("frame", "order"),
@@ -154,3 +154,11 @@ def test_one_band_per_master():
     with pytest.raises(ValueError, match="one band"):
         MasterPattern.from_calibrations([_calibration_with(TRUE_PATTERN, "H"),
                                          _calibration_with(TRUE_PATTERN, "K", 80)])
+
+
+def test_a_pattern_is_never_measured_from_blaze_divided_standards(tmp_path):
+    record = _night(tmp_path, blaze="data/calibration/igrins_blaze_x_h.h5")
+    with pytest.raises(ValueError, match="divided out a lamp blaze"):
+        NightCalibration.from_run(record, tmp_path)
+    # Without a pattern to measure, the columns and water still come through.
+    assert NightCalibration.from_run(record, None).order(109).pattern is None
