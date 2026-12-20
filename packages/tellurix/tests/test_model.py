@@ -1429,6 +1429,31 @@ def test_device_solver_rejects_non_finite_trial_points():
     np.testing.assert_allclose(np.asarray(solved["x"]), [0.5, 0.25], atol=1e-8)
 
 
+def test_device_solver_holds_a_bound_parameter_whose_step_points_outward():
+    from tellurix.levenberg_marquardt import bounded_levenberg_marquardt
+
+    # Two parameters correlated at 0.99, the second on its upper bound. Its
+    # gradient points inward (descent lowers it), yet the coupled Gauss-Newton
+    # step raises it, so clipping that step leaves one the model says goes
+    # uphill. That rejected every other step on IGRINS K95; held and re-solved,
+    # the first step is taken.
+    curvature = np.array([[1.0, 0.99], [0.99, 1.0]])
+    design = np.linalg.cholesky(curvature).T
+    start = np.array([0.0, 1.0])
+    target = np.linalg.solve(design.T, curvature @ start - np.array([1.0, 0.1]))
+
+    def residual_and_jacobian(x):
+        return jnp.asarray(design) @ x - jnp.asarray(target), jnp.asarray(design)
+
+    lower, upper = jnp.array([-100.0, -100.0]), jnp.array([100.0, 1.0])
+    first = bounded_levenberg_marquardt(residual_and_jacobian, jnp.asarray(start), lower, upper,
+                                        max_evaluations=2)
+    assert int(first["accepted"]) == 1
+    solved = bounded_levenberg_marquardt(residual_and_jacobian, jnp.asarray(start), lower, upper)
+    assert int(solved["status"]) > 0 and int(solved["evaluations"]) <= 6
+    np.testing.assert_allclose(np.asarray(solved["x"]), [-1.0, 1.0], atol=1e-10)
+
+
 def test_a_proportional_jitter_scales_with_the_model_and_keeps_its_information_exact():
     model, order, bounds = _jitter_free_fixture()
     rng = np.random.default_rng(3)
