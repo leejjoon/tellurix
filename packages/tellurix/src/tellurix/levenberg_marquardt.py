@@ -87,19 +87,50 @@ def bounded_levenberg_marquardt(residual_and_jacobian, x0, lower, upper, *,
         # Held: at a bound with the gradient pushing outward (or pinned).
         moving = free & ~((projected == 0.0) & (gradient != 0.0))
         curvature = J.T @ J
-        keep = moving[:, None] & moving[None, :]
         diagonal = jnp.maximum(state["diagonal"], jnp.where(free, jnp.diag(curvature), 0.0))
-        # The solve covers the moving parameters only; the rest get a unit
-        # diagonal and a zero right-hand side, so their step is exactly zero
-        # and the system stays positive definite.
-        system = (jnp.where(keep, curvature, 0.0)
-                  + jnp.diag(jnp.where(moving, state["damping"] * jnp.maximum(diagonal, 1.0e-30),
-                                       1.0)))
-        factor = jax.scipy.linalg.cho_factor(system)
-        step = -jax.scipy.linalg.cho_solve(factor, jnp.where(moving, gradient, 0.0))
+        damping_diagonal = state["damping"] * jnp.maximum(diagonal, 1.0e-30)
+
+        def solve(moving):
+            # Over the moving parameters only; the rest get a unit diagonal
+            # and a zero right-hand side, so their step is exactly zero and the
+            # system stays positive definite.
+            system = (jnp.where(moving[:, None] & moving[None, :], curvature, 0.0)
+                      + jnp.diag(jnp.where(moving, damping_diagonal, 1.0)))
+            return -jax.scipy.linalg.cho_solve(jax.scipy.linalg.cho_factor(system),
+                                               jnp.where(moving, gradient, 0.0))
+
+        # The gradient's sign is not enough to tell which parameters a bound
+        # holds: a coupled one at its bound can have an inward gradient and an
+        # outward Gauss-Newton step, and clipping that step leaves a direction
+        # the model says goes uphill. On IGRINS K95 (a degree-9 continuum
+        # under deep CO2) that rejected every other step and ran out of
+        # evaluations 700 short of TRF's minimum. Holding such a parameter and
+        # solving again is the projected-Newton remedy: 126 evaluations there.
+        step = solve(moving)
+        for _ in range(3):
+            outward = (((x <= lower + _BOUND_TOLERANCE) & (step < 0.0))
+                       | ((x >= upper - _BOUND_TOLERANCE) & (step > 0.0)))
+            moving = moving & ~outward
+            step = solve(moving)
+
+        def predicted_reduction(step):
+            return -(gradient @ step) - 0.5 * step @ (curvature @ step)
+
+        # A step that crosses a bound is either clipped there coordinate by
+        # coordinate or shortened as a whole to the first bound it meets; the
+        # latter keeps the direction, so its predicted reduction stays
+        # positive. Take whichever the model prefers -- no evaluation needed.
+        clipped = jnp.clip(x + step, lower, upper) - x
+        room = jnp.where(step > 0.0, (upper - x) / jnp.where(step > 0.0, step, 1.0),
+                         jnp.where(step < 0.0, (lower - x) / jnp.where(step < 0.0, step, 1.0),
+                                   jnp.inf))
+        shortened = jnp.clip(jnp.min(jnp.where(moving, room, jnp.inf), initial=1.0),
+                             0.0, 1.0) * step
+        take_shortened = predicted_reduction(shortened) > predicted_reduction(clipped)
+        step = jnp.where(take_shortened, shortened, clipped)
         trial = jnp.clip(x + step, lower, upper)
         step = trial - x
-        predicted = -(gradient @ step) - 0.5 * step @ (curvature @ step)
+        predicted = predicted_reduction(step)
 
         new_r, new_J = residual_and_jacobian(trial)
         new_cost = 0.5 * jnp.dot(new_r, new_r)
