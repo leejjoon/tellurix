@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Mapping, Sequence
 
 import jax
 import jax.numpy as jnp
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import least_squares, minimize
 
 from .compiled import hoist_constants
 from .model import ArrayOpacityBackend, LinearizedOpacityBackend, TelluricModel
@@ -23,13 +24,37 @@ def _pack_value_and_gradient(value, gradient):
 _MAX_PROJECTED_SCALED_GRADIENT = 1.0
 
 
+class _GivenCrossSections:
+    """An opacity backend whose cross sections are handed in, possibly traced.
+
+    Lets one compiled function serve cross sections that change between calls
+    (a model refrozen at each frame's fitted columns) by taking them as
+    operands; a backend validated in ``__post_init__`` would need concrete
+    arrays.
+    """
+
+    def __init__(self, values):
+        self.values = values
+
+    @property
+    def species(self):
+        return tuple(self.values)
+
+    def cross_sections(self, temperature_k, pressure_bar, partial_pressure_bar):
+        del temperature_k, pressure_bar, partial_pressure_bar
+        return self.values
+
+
 @dataclass(frozen=True)
 class FitResult:
     """A fit and what can honestly be said about its uncertainty.
 
     ``covariance`` is the inverse Hessian of the objective at the solution,
     restricted to the parameters that were free and not resting on a bound, and
-    padded with zeros elsewhere so its indices match ``codec.names``. That is a
+    padded with zeros elsewhere so its indices match ``codec.names``; under
+    ``solver="trf"`` it inverts the expected Hessian instead
+    (:meth:`OrderObjective.fisher_information`), which on IGRINS K orders gives
+    column errors within 2% of the Hessian's (the jitter's is the exception). Either way it is a
     *formal* covariance: it assumes the residuals are independent and Gaussian
     with the stated uncertainties. On this atlas they are neither -- the
     residual is dominated by stellar line-list error, which is correlated
@@ -162,7 +187,7 @@ _AT_BOUND_TOLERANCE = 1.0e-6
 _MAXIMUM_CONDITION_NUMBER = 1.0e12
 
 
-def _uncertainty(objective, vector, free_indices, bound_array, names):
+def _uncertainty(objective, vector, free_indices, bound_array, names, curvature=None):
     """Formal covariance, correlation and conditioning at the solution.
 
     L-BFGS-B's ``hess_inv`` used to be reported here. It is a byproduct of the
@@ -171,6 +196,8 @@ def _uncertainty(objective, vector, free_indices, bound_array, names):
     actual Hessian instead, over the parameters that were free and are not
     resting on a bound -- at a bound the quadratic approximation does not hold
     and the direction is not free, so including it makes the matrix singular.
+    ``curvature`` is a full-vector matrix to invert in its place, such as
+    :meth:`OrderObjective.fisher_information`.
     """
 
     at_bound = tuple(
@@ -184,7 +211,9 @@ def _uncertainty(objective, vector, free_indices, bound_array, names):
     if usable.size == 0:
         return None, None, None, at_bound
 
-    hessian = objective.hessian(vector)[np.ix_(usable, usable)]
+    if curvature is None:
+        curvature = objective.hessian(vector)
+    hessian = np.asarray(curvature)[np.ix_(usable, usable)]
     if not np.all(np.isfinite(hessian)):
         return None, None, None, at_bound
     condition = float(np.linalg.cond(hessian))
@@ -276,6 +305,29 @@ class OrderObjective:
         # and every choice of free set; the caller slices out what it needs.
         self._hessian = jax.jit(jax.hessian(run, argnums=1))
         self._products = None
+        self._given_products = None
+
+        # The same objective as a residual vector, for the least-squares solver:
+        # half its sum of squares is ``objective`` exactly. The jitter's
+        # normalization log(variance / sigma**2) is non-negative, so it enters as
+        # one more residual per pixel, its square root.
+        def residuals(
+            vector: jnp.ndarray,
+            flux: jnp.ndarray,
+            mask: jnp.ndarray,
+            uncertainty: jnp.ndarray,
+            zenith_angle_deg: jnp.ndarray,
+        ) -> jnp.ndarray:
+            parameters = self.codec.unpack(vector)
+            prediction = model.predict(order, parameters, zenith_angle_deg=zenith_angle_deg)
+            jitter = jnp.exp(2.0 * jnp.asarray(parameters.log_jitter))
+            whitened = (jnp.where(mask, flux, 0.0) - prediction) / jnp.sqrt(uncertainty**2 + jitter)
+            normalization = jnp.sqrt(jnp.log1p(jitter / uncertainty**2))
+            return jnp.concatenate([jnp.where(mask, whitened, 0.0),
+                                    jnp.where(mask, normalization, 0.0)])
+
+        self._residual_source = residuals
+        self._residual_functions = None
 
     def _bind(self, order: SpectralOrder) -> None:
         self.order = order
@@ -311,20 +363,51 @@ class OrderObjective:
         return self
 
     def __call__(self, vector: np.ndarray) -> tuple[float, np.ndarray]:
-        value, gradient = self._value_and_grad(self._constants, jnp.asarray(vector), *self._data)
+        # A NumPy argument goes to the device inside the compiled call; jnp.asarray
+        # first is a separate transfer and dispatch, 0.04-0.09 ms of a ~0.6 ms
+        # call on an IGRINS order (JAX 0.11), with bit-identical results.
+        value, gradient = self._value_and_grad(
+            self._constants, np.asarray(vector, dtype=float), *self._data)
         # One device-to-host copy instead of two. Each copy costs ~1.3 ms on
         # JAX 0.11 (0.3 ms on 0.6), and L-BFGS-B calls this every iteration.
         packed = np.asarray(_pack_value_and_gradient(value, gradient), dtype=float)
         return float(packed[0]), packed[1:]
 
-    def products(self, vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def products(
+        self, vector: np.ndarray, cross_sections: Mapping[str, np.ndarray] | None = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Model flux on the pixels and transmission on the model grid, compiled once.
 
         Run eagerly, ``predict`` dispatches ~100 operations that JAX compiles one
         by one; on JAX 0.11 that is ~8 s for a stage that otherwise takes under
         one. ``predict`` reads only the wavelengths and the source, which
         :meth:`rebind` requires to be unchanged, so the order may be captured.
+
+        ``cross_sections`` -- {species: (layer, wavenumber)} -- replaces the
+        model's opacity for this call, everything else unchanged. Pass the
+        cross sections evaluated exactly at ``vector``'s columns
+        (``precompute_opacity(parameters, self_broadening="frozen")``) for the
+        exact model there: the linearized one refrozen at those columns is the
+        same, its first-order term being zero. They are operands, so one
+        compilation serves every frame; ``predict`` on the refrozen model, run
+        eagerly per frame, cost 0.2 s of an IGRINS order-frame.
         """
+        if cross_sections is not None:
+            if self._given_products is None:
+                model, order, codec = self.model, self.order, self.codec
+
+                def given(vector, zenith_angle_deg, values):
+                    refrozen = copy.copy(model)
+                    refrozen.opacity = _GivenCrossSections(values)
+                    parameters = codec.unpack(vector)
+                    return (refrozen.predict(order, parameters, zenith_angle_deg=zenith_angle_deg),
+                            refrozen.transmission(parameters, zenith_angle_deg))
+
+                self._given_products = jax.jit(given)
+            flux, transmission = self._given_products(
+                jnp.asarray(vector), self._data[3],
+                {species: jnp.asarray(value) for species, value in cross_sections.items()})
+            return np.asarray(flux), np.asarray(transmission)
         if self._products is None:
             model, order, codec = self.model, self.order, self.codec
 
@@ -333,13 +416,136 @@ class OrderObjective:
                 return (model.predict(order, parameters, zenith_angle_deg=zenith_angle_deg),
                         model.transmission(parameters, zenith_angle_deg))
 
-            self._products = jax.jit(products)
-        flux, transmission = self._products(jnp.asarray(vector), self._data[3])
+            # Hoisted like the objective, and for a second reason: precomputed
+            # cross sections differ in their last bits between GPU runs, so a
+            # program that baked them in had a new persistent-cache key every
+            # run -- never a hit, and 3 MB more cache per order each time.
+            if isinstance(model.opacity, (LinearizedOpacityBackend, ArrayOpacityBackend)):
+                run, constants = hoist_constants(
+                    products, jnp.zeros(len(codec.names)), self._data[3])
+            else:
+                run, constants = (lambda constants, *args: products(*args)), []
+            self._products = (constants, jax.jit(run))
+        constants, run = self._products
+        flux, transmission = run(constants, jnp.asarray(vector), self._data[3])
         return np.asarray(flux), np.asarray(transmission)
 
     def hessian(self, vector: np.ndarray) -> np.ndarray:
         """Second derivatives of the objective at one full parameter vector."""
         return np.asarray(self._hessian(self._constants, jnp.asarray(vector), *self._data), dtype=float)
+
+    def _residual_compiled(self):
+        # Built on first use: only the least-squares solver needs it, and the
+        # Jacobian is one more compilation (1.2 s on an IGRINS order). It is
+        # over the full vector, like the gradient, so one serves every stage.
+        if self._residual_functions is None:
+            if isinstance(self.model.opacity, (LinearizedOpacityBackend, ArrayOpacityBackend)):
+                run, constants = hoist_constants(
+                    self._residual_source, jnp.zeros(len(self.codec.names)), *self._data)
+            else:
+                source = self._residual_source
+                run, constants = (lambda constants, *args: source(*args)), []
+            self._residual_functions = (
+                constants, jax.jit(run), jax.jit(jax.jacfwd(run, argnums=1)))
+        return self._residual_functions
+
+    def residuals(self, vector: np.ndarray) -> np.ndarray:
+        """Residual vector whose half sum of squares is the objective."""
+        constants, run, _ = self._residual_compiled()
+        return np.asarray(run(constants, np.asarray(vector, dtype=float), *self._data), dtype=float)
+
+    def jacobian(self, vector: np.ndarray) -> np.ndarray:
+        """Jacobian of :meth:`residuals` over the full parameter vector (forward mode)."""
+        constants, _, jacobian = self._residual_compiled()
+        return np.asarray(jacobian(constants, np.asarray(vector, dtype=float), *self._data),
+                          dtype=float)
+
+    def fisher_information(self, vector: np.ndarray) -> np.ndarray:
+        """Expected Hessian of the objective (Gauss-Newton), from :meth:`jacobian`.
+
+        Every parameter but the jitter moves only the model, and the jitter only
+        the variance, so the expected information has no cross terms: the model
+        block is J^T J over the whitened residuals and the jitter's own entry is
+        1/2 sum (d variance / d log jitter / variance)^2 (plain J^T J of the full
+        residual vector gets that entry wrong: the variance is not a residual).
+        Against the Hessian over a night of IGRINS K standards (DCT 2018-12-20,
+        237 order-frames): column errors within 2%, the other parameters' within
+        11%, correlations typically within 0.02 (at most 0.1). The jitter's own
+        error is the exception, typically 3-23% larger and on one row 150x,
+        where the jitter is far below the noise and the Hessian follows the
+        realized residuals rather than their expectation. It needs no second
+        derivatives, so no Hessian compilation (1.25 s an IGRINS order).
+        """
+        vector = np.asarray(vector, dtype=float)
+        pixels = int(np.asarray(self._data[0]).size)
+        whitened = np.array(self.jacobian(vector)[:pixels])
+        jitter = self.codec.names.index("log_jitter")
+        whitened[:, jitter] = 0.0
+        information = whitened.T @ whitened
+        _, mask, uncertainty, _ = (np.asarray(value) for value in self._data)
+        jitter_variance = float(np.exp(2.0 * vector[jitter]))
+        fraction = 2.0 * jitter_variance / (uncertainty**2 + jitter_variance)
+        information[jitter, jitter] = 0.5 * float(np.sum(np.where(mask, fraction**2, 0.0)))
+        return information
+
+
+def log_continuum_start(
+    objective: OrderObjective,
+    parameters: TelluricParameters,
+    bounds: Sequence[tuple[float, float]] | None = None,
+    minimum_model_fraction: float = 0.2,
+) -> TelluricParameters:
+    """Continuum coefficients from a weighted linear fit, as a fit's starting point.
+
+    The model is linear in the log continuum, so with every other parameter
+    held at ``parameters`` the coefficients that best match the flux follow
+    from one least-squares fit of log(flux / model at zero continuum). On a
+    night of IGRINS K standards (DCT 2018-12-20, 237 order-frames) starting
+    here instead of at a constant cut the continuum stage from 56k to 37k
+    iterations; the stage's slow tail, not its start, is most of what remains.
+
+    ``bounds`` -- one (lower, upper) per coefficient, the fit's own -- makes it
+    a bounded least-squares fit. Give them whenever the fit has them: on IGRINS
+    orders with gaps the unbounded solution needs coefficients of 10-13 against
+    a bound of 5, and ``fit_order`` clipping that to the box lands 50-200x
+    further from the optimum than the constant start. Pixels where the model is
+    below ``minimum_model_fraction`` of its maximum are left out, because in a
+    saturated core the ratio is noise; at 0.5 the gaps grow and the
+    unbounded fit runs away (K94). Each pixel is weighted by flux over
+    uncertainty, the inverse uncertainty of its logarithm. Returns
+    ``parameters`` unchanged when too few pixels remain. The fit still frees
+    the continuum: this only moves where it begins.
+    """
+
+    from scipy.optimize import lsq_linear
+
+    size = len(np.asarray(parameters.continuum_coeffs))
+    flat = parameters._replace(continuum_coeffs=np.zeros(size))
+    base, _ = objective.products(objective.codec.pack(flat))
+    order = objective.order
+    flux = np.asarray(order.flux, dtype=float)
+    sigma = np.asarray(order.uncertainty, dtype=float)
+    mask = np.asarray(order.mask, dtype=bool)
+    usable = mask & np.isfinite(base) & np.isfinite(flux) & np.isfinite(sigma)
+    usable &= (flux > 0.0) & (sigma > 0.0) & (base > 0.0)
+    if not usable.any():
+        return parameters
+    usable &= base >= minimum_model_fraction * float(np.max(base[usable]))
+    if int(usable.sum()) < 4 * size:
+        return parameters
+    # predict()'s continuum axis: linspace(-1, 1) over the pixels as stored.
+    x = np.linspace(-1.0, 1.0, flux.size)[usable]
+    weight = flux[usable] / sigma[usable]
+    design = np.polynomial.chebyshev.chebvander(x, size - 1) * weight[:, None]
+    target = np.log(flux[usable] / base[usable]) * weight
+    if bounds is None:
+        coefficients = np.linalg.lstsq(design, target, rcond=None)[0]
+    else:
+        box = np.asarray(bounds, dtype=float)
+        if box.shape != (size, 2):
+            raise ValueError("bounds needs one (lower, upper) pair per continuum coefficient")
+        coefficients = lsq_linear(design, target, bounds=(box[:, 0], box[:, 1])).x
+    return parameters._replace(continuum_coeffs=np.asarray(coefficients, dtype=float))
 
 
 def fit_order(
@@ -349,6 +555,7 @@ def fit_order(
     bounds: Mapping[str, tuple[float, float]],
     objective: OrderObjective | None = None,
     covariance: bool = True,
+    solver: str = "lbfgsb",
 ) -> FitResult:
     """Fit one spectral order using a heteroscedastic Gaussian likelihood.
 
@@ -367,7 +574,20 @@ def fit_order(
     that ever compiles the Hessian. That compilation costs 8.2 s on an IGRINS
     order against 3.1 ms to run, so a staged fit should ask for it on its final
     stage only -- the intermediate covariances are thrown away.
+
+    ``solver="trf"`` minimizes the same objective as a bounded nonlinear least-
+    squares problem (scipy's trust-region reflective method, Gauss-Newton
+    curvature from a forward-mode Jacobian) instead of L-BFGS-B. With strongly
+    correlated parameters it converges where L-BFGS-B stalls: on the IGRINS K92
+    columns stage (ten frames of DCT 2018-12-20) in 32-46 evaluations and 0.06 s
+    against L-BFGS-B's 1000-iteration cap, to objectives 5-22 lower, from which
+    L-BFGS-B stops after one iteration. On a well-conditioned order (H109) both
+    reach the same minimum, parameters agreeing to 1e-5. Its covariance comes
+    from the Jacobian it already has (:meth:`OrderObjective.fisher_information`),
+    so ``covariance=True`` compiles no Hessian.
     """
+    if solver not in ("lbfgsb", "trf"):
+        raise ValueError(f"unknown solver {solver!r}; use 'lbfgsb' or 'trf'")
 
     if objective is None:
         objective = OrderObjective(model, order, len(np.asarray(initial.continuum_coeffs)),
@@ -415,7 +635,45 @@ def fit_order(
         value, gradient = objective(expand(vector))
         return value, gradient[free_indices] * scales
 
-    if free_indices.size:
+    if free_indices.size and solver == "trf":
+        scaled_lower = np.asarray([value[0] for value in scaled_bounds])
+        scaled_upper = np.asarray([value[1] for value in scaled_bounds])
+        result = least_squares(
+            lambda vector: objective.residuals(expand(vector)),
+            initial_scaled,
+            jac=lambda vector: objective.jacobian(expand(vector))[:, free_indices] * scales,
+            bounds=(scaled_lower, scaled_upper),
+            method="trf",
+            # The rescaling above already makes one unit a useful physical step.
+            x_scale=1.0,
+            # Tight enough that L-BFGS-B, restarted from the end point, stops
+            # after one iteration; the evaluation count barely moves past 1e-8.
+            ftol=1.0e-12, xtol=1.0e-12, gtol=1.0e-10, max_nfev=1000,
+        )
+        final_scaled = np.asarray(result.x)
+        # Value and gradient from the solver's own residuals and Jacobian at the
+        # solution (gradient = J^T r), so this path never compiles the
+        # objective's value-and-gradient: 1.2 s an IGRINS order.
+        value = 0.5 * float(np.dot(result.fun, result.fun))
+        final_gradient = np.asarray(result.jac).T @ np.asarray(result.fun)
+        gradient_norm = float(np.max(np.abs(_projected_gradient(
+            final_scaled, final_gradient, scaled_lower, scaled_upper
+        ))))
+        converged = bool(result.status > 0) and gradient_norm <= _MAX_PROJECTED_SCALED_GRADIENT
+        message = f"trf: {result.message} ({result.nfev} evaluations)"
+        if result.status > 0 and not converged:
+            message = (f"{message}; projected scaled gradient {gradient_norm:.3g} "
+                       f"exceeds {_MAX_PROJECTED_SCALED_GRADIENT:g}")
+        final_vector = center.copy()
+        final_vector[free_indices] += scales * final_scaled
+
+        class LeastSquaresResult:
+            fun = value
+            # One Jacobian per accepted step: the counterpart of L-BFGS-B's nit.
+            nit = int(result.njev)
+
+        result = LeastSquaresResult()
+    elif free_indices.size:
         result = minimize(
             scipy_objective,
             initial_scaled,
@@ -463,7 +721,9 @@ def fit_order(
     residuals = np.asarray(order.flux) - model_flux
     if covariance:
         covariance_matrix, correlation, condition, at_bound = _uncertainty(
-            objective, final_vector, free_indices, bound_array, names
+            objective, final_vector, free_indices, bound_array, names,
+            curvature=(objective.fisher_information(final_vector)
+                       if solver == "trf" and free_indices.size else None),
         )
     else:
         covariance_matrix, correlation, condition, at_bound = None, None, None, ()

@@ -1223,3 +1223,155 @@ def test_lower_column_needs_a_profile_species_and_a_positive_depth():
         TelluricModel(model.profile, nu, model.opacity, lower_columns={"CO2": 1.0})
     with pytest.raises(ValueError, match="positive"):
         TelluricModel(model.profile, nu, model.opacity, lower_columns={"H2O": 0.0})
+
+
+def test_log_continuum_start_recovers_an_injected_continuum():
+    from tellurix import log_continuum_start
+
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 120)
+    truth = params(scale=0.3)._replace(continuum_coeffs=jnp.array([0.4, -0.2, 0.05]))
+    blank = SpectralOrder(wavelength, np.ones(120), np.full(120, 1e-3))
+    flux = np.asarray(model.predict(blank, truth))
+    order = SpectralOrder(wavelength, flux, np.full(120, 1e-3))
+    objective = OrderObjective(model, order, 3)
+    # Noise-free, so the fit is exact where the model is not saturated.
+    start = log_continuum_start(objective, truth._replace(continuum_coeffs=np.zeros(3)))
+    np.testing.assert_allclose(start.continuum_coeffs, truth.continuum_coeffs, atol=1e-10)
+    # Everything except the continuum is passed through untouched.
+    assert start.log_column_scales == truth.log_column_scales
+    assert start.lsf_sigma_kms == truth.lsf_sigma_kms
+
+
+def test_log_continuum_start_leaves_parameters_when_too_few_pixels():
+    from tellurix import log_continuum_start
+
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 120)
+    mask = np.zeros(120, dtype=bool)
+    mask[:5] = True
+    order = SpectralOrder(wavelength, np.ones(120), np.full(120, 1e-3), mask=mask)
+    objective = OrderObjective(model, order, 3)
+    initial = params()._replace(continuum_coeffs=np.array([0.1, 0.0, 0.0]))
+    assert log_continuum_start(objective, initial) is initial
+
+
+def test_bounded_log_continuum_start_stays_in_the_box_and_beats_clipping():
+    from tellurix import log_continuum_start
+
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 120)
+    truth = params(scale=0.3)._replace(continuum_coeffs=jnp.array([0.4, -0.9, 0.3]))
+    blank = SpectralOrder(wavelength, np.ones(120), np.full(120, 1e-3))
+    order = SpectralOrder(wavelength, np.asarray(model.predict(blank, truth)), np.full(120, 1e-3))
+    objective = OrderObjective(model, order, 3)
+    box = [(-2.0, 2.0), (-0.5, 0.5), (-0.5, 0.5)]
+    start = log_continuum_start(objective, truth._replace(continuum_coeffs=np.zeros(3)), bounds=box)
+    lower, upper = np.asarray(box).T
+    assert np.all(start.continuum_coeffs >= lower) and np.all(start.continuum_coeffs <= upper)
+    clipped = truth._replace(continuum_coeffs=np.clip(np.asarray(truth.continuum_coeffs), lower, upper))
+    assert objective(objective.codec.pack(start))[0] < objective(objective.codec.pack(clipped))[0]
+    with pytest.raises(ValueError, match="one \\(lower, upper\\) pair"):
+        log_continuum_start(objective, truth, bounds=box[:2])
+
+
+def _jitter_free_fixture():
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 160)
+    blank = SpectralOrder(wavelength, np.ones(160), np.full(160, 1.0e-3))
+    truth = TelluricParameters(
+        {"H2O": 0.2}, 0.4, 0.0, 3.0, jnp.array([0.01, 0.0, 0.0]), np.log(1.0e-5)
+    )
+    flux = np.asarray(model.predict(blank, truth))
+    order = SpectralOrder(wavelength, flux, np.full(160, 1.0e-3))
+    bounds = {
+        "H2O": (-1.0, 1.0),
+        "velocity_kms": (-3.0, 3.0),
+        "wavelength_stretch": (0.0, 0.0),
+        "lsf_sigma_kms": (1.0, 5.0),
+        "continuum_0": (-0.1, 0.1),
+        "continuum_1": (-0.1, 0.1),
+        "continuum_2": (0.0, 0.0),
+        "log_jitter": (np.log(1.0e-6), np.log(0.1)),
+    }
+    return model, order, bounds
+
+
+def test_half_the_residual_sum_of_squares_is_the_objective():
+    model, order, _ = _jitter_free_fixture()
+    objective = OrderObjective(model, order, 3)
+    rng = np.random.default_rng(3)
+    base = objective.codec.pack(params(scale=0.1))
+    for _ in range(4):
+        vector = base + rng.normal(scale=0.05, size=base.size)
+        value, gradient = objective(vector)
+        residuals = objective.residuals(vector)
+        np.testing.assert_allclose(0.5 * np.sum(residuals**2), value, rtol=1e-12)
+        # and the Jacobian carries the gradient: J^T r
+        np.testing.assert_allclose(objective.jacobian(vector).T @ residuals, gradient,
+                                   rtol=1e-8, atol=1e-8 * np.max(np.abs(gradient)))
+
+
+def test_least_squares_solver_reaches_the_lbfgsb_minimum():
+    model, order, bounds = _jitter_free_fixture()
+    objective = OrderObjective(model, order, 3)
+    initial = params(scale=0.0)
+    reference = fit_order(model, order, initial, bounds, objective=objective, covariance=False)
+    result = fit_order(model, order, initial, bounds, objective=objective, solver="trf")
+
+    assert result.success, result.message
+    assert result.objective <= reference.objective + 1e-6
+    recovered = np.asarray([result.parameters.log_column_scales["H2O"],
+                            result.parameters.velocity_kms, result.parameters.lsf_sigma_kms,
+                            result.parameters.continuum_coeffs[0]])
+    error = np.abs(recovered - np.asarray([0.2, 0.4, 3.0, 0.01]))
+    assert np.all(error <= np.asarray([1.0e-6, 1.0e-5, 1.0e-5, 1.0e-7])), (recovered, error)
+    assert result.covariance.shape == (8, 8)
+    with pytest.raises(ValueError, match="unknown solver"):
+        fit_order(model, order, initial, bounds, objective=objective, solver="newton")
+
+
+def test_least_squares_covariance_is_the_expected_information():
+    model, order, bounds = _jitter_free_fixture()
+    objective = OrderObjective(model, order, 3)
+    reference = fit_order(model, order, params(scale=0.0), bounds, objective=objective)
+    result = fit_order(model, order, params(scale=0.0), bounds, objective=objective,
+                       solver="trf")
+    names = list(objective.codec.names)
+    jitter = names.index("log_jitter")
+    vector = objective.codec.pack(result.parameters)
+
+    # Noise-free data: the residuals vanish at the solution, so the expected
+    # Hessian is the Hessian for everything the model moves.
+    model_part = [i for i, name in enumerate(names)
+                  if i != jitter and result.covariance[i, i] > 0.0]
+    assert len(model_part) == 5
+    np.testing.assert_allclose(np.diag(result.covariance)[model_part],
+                               np.diag(reference.covariance)[model_part], rtol=1e-3)
+    information = objective.fisher_information(vector)
+    assert np.all(information[jitter, np.arange(len(names)) != jitter] == 0.0)
+    variance = 1.0e-6 + np.exp(2.0 * vector[jitter])
+    expected = 0.5 * 160 * (2.0 * np.exp(2.0 * vector[jitter]) / variance) ** 2
+    assert information[jitter, jitter] == pytest.approx(expected, rel=1e-12)
+
+
+def test_products_with_given_cross_sections_match_a_model_built_on_them():
+    model, nu = make_model()
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 100)
+    order = SpectralOrder(wavelength, np.ones(100), np.full(100, 0.002), zenith_angle_deg=30.0)
+    objective = OrderObjective(model, order, 3)
+    vector = objective.codec.pack(params(scale=0.2))
+    line = np.exp(-0.5 * ((nu - 4306.0) / 0.05) ** 2) * 3.0e-23
+    given = {"H2O": np.vstack([line, 0.7 * line])}
+
+    flux, transmission = objective.products(vector, cross_sections=given)
+    rebuilt = TelluricModel(model.profile, nu, ArrayOpacityBackend(given))
+    parameters = objective.codec.unpack(vector)
+    np.testing.assert_allclose(flux, np.asarray(rebuilt.predict(order, parameters)), rtol=1e-13)
+    np.testing.assert_allclose(transmission, np.asarray(rebuilt.transmission(parameters, 30.0)),
+                               rtol=1e-13)
+    # and the model's own cross sections reproduce the ordinary products
+    own, own_transmission = objective.products(vector, cross_sections=model.opacity.values)
+    plain, plain_transmission = objective.products(vector)
+    np.testing.assert_allclose(own, plain, rtol=1e-13)
+    np.testing.assert_allclose(own_transmission, plain_transmission, rtol=1e-13)

@@ -22,6 +22,13 @@ def test_hitran_h2o_pressure_shifts_are_the_default():
     assert StandardFitSettings().h2o_pressure_shift == "hitran"
 
 
+def test_the_continuum_starts_from_the_constant_unless_told_otherwise():
+    assert StandardFitSettings().continuum_start == "constant"
+    assert StandardFitSettings(continuum_start="linear").continuum_start == "linear"
+    with pytest.raises(ValueError, match="continuum start"):
+        StandardFitSettings(continuum_start="median")
+
+
 def test_the_rule_cannot_be_changed_after_the_fact():
     settings = StandardFitSettings()
     with pytest.raises(TypeError):
@@ -80,3 +87,10 @@ def test_a_whole_frame_summary_supersedes_the_shards_left_beside_it(tmp_path):
     # 0039 was refitted whole; 0055 only ever ran sharded and still reads.
     assert names == ["SDCK_1_0039_summary.json", "SDCK_1_0055.s0_summary.json",
                      "SDCK_1_0055.s1_summary.json"]
+
+
+def test_the_fit_uses_lbfgsb_unless_told_otherwise():
+    assert StandardFitSettings().solver == "lbfgsb"
+    assert StandardFitSettings(solver="trf").solver == "trf"
+    with pytest.raises(ValueError, match="unknown solver"):
+        StandardFitSettings(solver="newton")

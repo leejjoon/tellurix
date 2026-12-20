@@ -134,6 +134,16 @@ class StandardFitSettings:
     # Whose H2O air pressure shifts: "hitran" (DataPaths.h2o_pressure_shift) or
     # "aer", LBLRTM's. A record without the key used AER's.
     h2o_pressure_shift: str = "hitran"
+    # Where the continuum starts: "linear", a least-squares fit of the log flux
+    # against the model at its initial columns (tellurix.log_continuum_start),
+    # or "constant", the order's median level. Both are fitted afterwards. On
+    # DCT 2018 (flat source) linear cut continuum iterations by a third at the
+    # same fit quality; constant stays the default until it is checked with the
+    # A0V source. A record without the key started from the constant.
+    continuum_start: str = "constant"
+    # Each stage's minimizer: "lbfgsb" or "trf", bounded least squares on the
+    # same objective (tellurix.fit_order). A record without the key used L-BFGS-B.
+    solver: str = "lbfgsb"
     order_rule: Mapping = field(default=ORDER_RULE)
     # {order number: {species: log column scale}} held fixed in that order
     # rather than fitted. A diagnostic: pinned at each order's night median, it
@@ -142,6 +152,11 @@ class StandardFitSettings:
     fixed_columns: Mapping = field(default_factory=dict)
 
     def __post_init__(self):
+        if self.continuum_start not in ("linear", "constant"):
+            raise ValueError(f"unknown continuum start {self.continuum_start!r}; "
+                             "use 'linear' or 'constant'")
+        if self.solver not in ("lbfgsb", "trf"):
+            raise ValueError(f"unknown solver {self.solver!r}; use 'lbfgsb' or 'trf'")
         unknown = set(self.order_rule) - set(ORDER_RULE)
         if unknown:
             raise ValueError(f"unknown order-rule keys: {', '.join(sorted(unknown))}")
@@ -348,7 +363,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
 
     from tellurix import (
         ArrayOpacityBackend, OrderObjective, TelluricModel, TelluricParameters, SpectralOrder,
-        chebyshev_continuum, fit_order, ils_fingerprint, resample_stellar_continuum,
+        chebyshev_continuum, fit_order, ils_fingerprint, log_continuum_start,
+        resample_stellar_continuum,
     )
 
     rule = settings.order_rule
@@ -426,8 +442,26 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         objective = OrderObjective(fit_model, order, degree + 1)
         # Force the compilation here so the stage timings measure fitting, not
         # the one-time XLA cost that would otherwise land on the first stage.
-        objective(objective.codec.pack(parameters))
+        if settings.solver == "trf":
+            # The least-squares solver uses the residuals and their Jacobian
+            # only, never the value-and-gradient.
+            objective.residuals(objective.codec.pack(parameters))
+            objective.jacobian(objective.codec.pack(parameters))
+        else:
+            objective(objective.codec.pack(parameters))
     mark("compile_objective")
+
+    # From this frame's own flux only -- never another frame's fit, which would
+    # pull frames together (see the package notes on warm-starting).
+    if settings.continuum_start == "linear":
+        first = stage_bounds(stages_for(settings.stellar)[0], model.species,
+                             context["free_species"], parameters, degree,
+                             fit_stellar=settings.stellar != "flat",
+                             continuum_bound=rule["continuum_bound"], fixed_columns=fixed)
+        parameters = log_continuum_start(
+            objective, parameters,
+            bounds=[first[f"continuum_{index}"] for index in range(degree + 1)])
+    mark("continuum_start")
 
     stages = []
     schedule = stages_for(settings.stellar)
@@ -439,29 +473,48 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
                          fit_stellar=settings.stellar != "flat",
                          continuum_bound=rule["continuum_bound"], fixed_columns=fixed),
             objective=objective,
-            # Only this call ever compiles the Hessian, and that compilation
-            # costs 8.2 s against 3.1 ms to run it. The intermediate stages'
-            # covariances are thrown away, so only the last stage asks.
-            covariance=(position == len(schedule) - 1) and settings.covariance)
+            # Under L-BFGS-B only this call ever compiles the Hessian, and that
+            # compilation costs 8.2 s against 3.1 ms to run it (TRF uses its
+            # Jacobian instead). The intermediate stages' covariances are thrown
+            # away, so only the last stage asks.
+            covariance=(position == len(schedule) - 1) and settings.covariance,
+            solver=settings.solver)
         parameters = result.parameters
         stages.append({"stage": stage, "success": bool(result.success),
                        "objective": result.objective, "iterations": result.iterations,
                        "seconds": round(time.time() - began, 1)})
     mark("stages")
 
-    star_only = TelluricModel(
-        profile, grid,
-        ArrayOpacityBackend({s: np.zeros((len(profile.temperature_k), grid.size))
-                             for s in model.species}),
-        accuracy_mode="fast", max_lsf_sigma_kms=PHYSICS["max_lsf_sigma_kms"],
-        pixel_integration=PHYSICS["pixel_integration"])
-    stellar_only_pixels = np.asarray(star_only.predict(order, parameters))
+    # The star alone, compiled once per order and kept beside the objective it
+    # belongs to: called eagerly, predict dispatches op by op and cost 70 ms an
+    # order-frame. It reads only the wavelengths and the source, which reusing
+    # the objective already guarantees are this order's.
+    cached = context.get("_star_only")
+    if cached is None or cached[0] is not objective:
+        import jax
+        star_only = TelluricModel(
+            profile, grid,
+            ArrayOpacityBackend({s: np.zeros((len(profile.temperature_k), grid.size))
+                                 for s in model.species}),
+            accuracy_mode="fast", max_lsf_sigma_kms=PHYSICS["max_lsf_sigma_kms"],
+            pixel_integration=PHYSICS["pixel_integration"])
+        codec, star_order = objective.codec, order
+        cached = (objective, jax.jit(
+            lambda vector: star_only.predict(star_order, codec.unpack(vector))))
+        context["_star_only"] = cached
+    fitted_vector = objective.codec.pack(parameters)
+    stellar_only_pixels = np.asarray(cached[1](fitted_vector))
     mark("star_only")
 
     # Everything saved is re-evaluated without the precomputation's
-    # approximation. Refreezing at the fitted parameters is exact there and
-    # reuses the compilation, so it costs milliseconds.
-    exact = model.precompute_opacity(parameters)
+    # approximation: the cross sections exactly at the fitted columns (one
+    # kernel call on a compilation cached on the model), through the
+    # objective's compiled products -- the same as predict on the model
+    # refrozen there, whose first-order term is zero at that point.
+    exact_cross_sections = model.precompute_opacity(
+        parameters, self_broadening="frozen").opacity.values
+    native_model, exact_transmission = objective.products(
+        fitted_vector, cross_sections=exact_cross_sections)
     wavenumber = 1.0e7 / np.asarray(order.wavelength_vacuum_nm)
     axis = np.argsort(wavenumber)
     nu = wavenumber[axis]
@@ -469,15 +522,14 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
                           else resample_stellar_continuum(context["stellar"], nu))
     mask = np.asarray(order.mask)[axis]
     observed = np.asarray(order.flux)[axis]
-    model_flux = np.asarray(exact.predict(order, parameters))[axis]
+    model_flux = native_model[axis]
     star = stellar_only_pixels[axis]
-    transmission = np.interp(nu, np.asarray(model.wavenumber_cm1),
-                             np.asarray(exact.transmission(parameters, order.zenith_angle_deg)))
+    transmission = np.interp(nu, np.asarray(model.wavenumber_cm1), exact_transmission)
     # predict()'s own continuum axis runs over [-1, 1] with ascending
     # wavelength, which is descending wavenumber, so it reverses with the rest.
-    continuum = np.asarray(chebyshev_continuum(
-        parameters.continuum_coeffs,
-        np.linspace(-1.0, 1.0, len(order.wavelength_vacuum_nm))))[axis]
+    native_continuum = np.asarray(chebyshev_continuum(
+        parameters.continuum_coeffs, np.linspace(-1.0, 1.0, len(order.wavelength_vacuum_nm))))
+    continuum = native_continuum[axis]
     reliable = mask & (transmission >= settings.min_transmission)
     if int(reliable.sum()) < rule["minimum_reliable"]:
         # A band that is opaque end to end -- the 2.0 um CO2 band at high water,
@@ -512,9 +564,6 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
     # night's other frames are averaged over to find the fixed pattern. Only
     # where the model is well above zero: in a saturated core the ratio is
     # meaningless and would dominate a median.
-    native_model = np.asarray(exact.predict(order, parameters))
-    native_continuum = np.asarray(chebyshev_continuum(
-        parameters.continuum_coeffs, np.linspace(-1.0, 1.0, len(order.wavelength_vacuum_nm))))
     deep = native_model > 0.2 * native_continuum
     fractional = np.where(
         np.asarray(order.mask) & deep,

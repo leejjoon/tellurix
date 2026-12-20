@@ -408,7 +408,12 @@ dense branch every call, so the self-pressure bound is not checked.
   numbers in README/docs prose whenever a report is regenerated.
 - `mt_ckd.py` carries an AER copyright notice; keep it with any derived code.
 - `FitResult.covariance` now inverts the objective's actual Hessian over the
-  parameters that were free and not on a bound (`_uncertainty` in `fit.py`); the
+  parameters that were free and not on a bound (`_uncertainty` in `fit.py`) --
+  under `solver="trf"` the expected Hessian, `OrderObjective.fisher_information`,
+  built from the Jacobian with no Hessian compile (columns within 2% of the
+  Hessian's on an IGRINS K night, correlations typically within 0.02 and at
+  most 0.1, the jitter's own
+  error not comparable); the
   old `hess_inv` value was a line-search byproduct and was out by two orders of
   magnitude. It is a *formal* covariance and still must not be quoted as an
   uncertainty — it assumes independent pixel errors, and this residual is

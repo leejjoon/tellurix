@@ -1,0 +1,588 @@
+{
+ "about": "Summarize IGRINS standards nights into one performance and fit-quality report.",
+ "hardware": "NVIDIA RTX PRO 5000 72GB Blackwell (driver 620.85.02), Intel Core Ultra 9 285K, JAX 0.11.2; one job on the GPU at a time",
+ "commits": {
+  "9172e26": "Add the H2O offset catalogue (ECSV) and its four-panel figure",
+  "a5e745a": "Take the TRF covariance from the expected Hessian instead of compiling the Hessian"
+ },
+ "runs": [
+  {
+   "label": "K_main",
+   "directory_name": "pr_K_main",
+   "created": "2026-12-19T18:45:19",
+   "jax": "0.11.2",
+   "commit": "9172e26",
+   "driver_commits": [
+    "9172e26"
+   ],
+   "fitter_commits": [
+    "9172e26"
+   ],
+   "solver": "lbfgsb (before the choice existed)",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 481.72,
+   "driver_seconds": 480,
+   "order_frames": 237,
+   "reused_compilation": 236,
+   "unconverged": 79,
+   "suspect": 0,
+   "residual_z_rms_median": 1.5074590849751182,
+   "residual_z_rms_max": 3.4930762099959503,
+   "stages": {
+    "continuum": {
+     "iterations": 56971,
+     "seconds": 38.2
+    },
+    "velocity": {
+     "iterations": 41175,
+     "seconds": 21.3
+    },
+    "columns": {
+     "iterations": 127940,
+     "seconds": 72.9
+    }
+   },
+   "continuum_at_bound_rows": 23,
+   "note": "cold compilation cache; K night run back to back with K_lbfgsb and K_trf"
+  },
+  {
+   "label": "K_lbfgsb",
+   "directory_name": "pr_K_lbfgsb",
+   "created": "2026-12-19T18:51:10",
+   "jax": "0.11.2",
+   "commit": "a5e745a",
+   "driver_commits": [
+    "a5e745a"
+   ],
+   "fitter_commits": [
+    "a5e745a"
+   ],
+   "solver": "lbfgsb",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 351.31,
+   "driver_seconds": 350,
+   "order_frames": 237,
+   "reused_compilation": 236,
+   "unconverged": 78,
+   "suspect": 0,
+   "residual_z_rms_median": 1.5074554023204167,
+   "residual_z_rms_max": 3.4962985456346054,
+   "stages": {
+    "continuum": {
+     "iterations": 56553,
+     "seconds": 27.7
+    },
+    "velocity": {
+     "iterations": 39411,
+     "seconds": 15.9
+    },
+    "columns": {
+     "iterations": 127426,
+     "seconds": 61.7
+    }
+   },
+   "continuum_at_bound_rows": 21
+  },
+  {
+   "label": "K_trf",
+   "directory_name": "pr_K_trf",
+   "created": "2026-12-19T18:54:54",
+   "jax": "0.11.2",
+   "commit": "a5e745a",
+   "driver_commits": [
+    "a5e745a"
+   ],
+   "fitter_commits": [
+    "a5e745a"
+   ],
+   "solver": "trf",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 223.51,
+   "driver_seconds": 222,
+   "order_frames": 237,
+   "reused_compilation": 236,
+   "unconverged": 5,
+   "suspect": 0,
+   "residual_z_rms_median": 1.4927187150705448,
+   "residual_z_rms_max": 3.4712988709773884,
+   "stages": {
+    "continuum": {
+     "iterations": 4905,
+     "seconds": 15.6
+    },
+    "velocity": {
+     "iterations": 6751,
+     "seconds": 20.3
+    },
+    "columns": {
+     "iterations": 6224,
+     "seconds": 22.6
+    }
+   },
+   "continuum_at_bound_rows": 70
+  },
+  {
+   "label": "K_trf_warm",
+   "directory_name": "pr_K_trf_warm",
+   "created": "2026-12-19T18:57:46",
+   "jax": "0.11.2",
+   "commit": "a5e745a",
+   "driver_commits": [
+    "a5e745a"
+   ],
+   "fitter_commits": [
+    "a5e745a"
+   ],
+   "solver": "trf",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 172.14,
+   "driver_seconds": 171,
+   "order_frames": 237,
+   "reused_compilation": 236,
+   "unconverged": 4,
+   "suspect": 0,
+   "residual_z_rms_median": 1.492718715003508,
+   "residual_z_rms_max": 3.471298870977389,
+   "stages": {
+    "continuum": {
+     "iterations": 4880,
+     "seconds": 13.9
+    },
+    "velocity": {
+     "iterations": 6868,
+     "seconds": 21.5
+    },
+    "columns": {
+     "iterations": 6348,
+     "seconds": 20.1
+    }
+   },
+   "continuum_at_bound_rows": 70,
+   "note": "same cache directory as K_trf, so the compilations load from disk"
+  },
+  {
+   "label": "H_main",
+   "directory_name": "h_main",
+   "created": "2026-12-19T02:34:16",
+   "jax": "0.11.2",
+   "commit": "9172e26",
+   "driver_commits": [
+    "9172e26"
+   ],
+   "fitter_commits": [
+    "9172e26"
+   ],
+   "solver": "lbfgsb (before the choice existed)",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 564.42,
+   "driver_seconds": 563,
+   "order_frames": 248,
+   "reused_compilation": 248,
+   "unconverged": 88,
+   "suspect": 0,
+   "residual_z_rms_median": 1.5123281940262079,
+   "residual_z_rms_max": 77.17290468712068,
+   "stages": {
+    "continuum": {
+     "iterations": 77806,
+     "seconds": 44.2
+    },
+    "velocity": {
+     "iterations": 58644,
+     "seconds": 32.4
+    },
+    "columns": {
+     "iterations": 146962,
+     "seconds": 80.4
+    }
+   },
+   "continuum_at_bound_rows": 122,
+   "note": "cold compilation cache; H night run back to back with H_lbfgsb and H_trf, ten hours before the K night"
+  },
+  {
+   "label": "H_lbfgsb",
+   "directory_name": "h_lbfgsb",
+   "created": "2026-12-19T02:41:12",
+   "jax": "0.11.2",
+   "commit": "a5e745a",
+   "driver_commits": [
+    "a5e745a"
+   ],
+   "fitter_commits": [
+    "a5e745a"
+   ],
+   "solver": "lbfgsb",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 416.16,
+   "driver_seconds": 415,
+   "order_frames": 248,
+   "reused_compilation": 248,
+   "unconverged": 87,
+   "suspect": 0,
+   "residual_z_rms_median": 1.5168502985415424,
+   "residual_z_rms_max": 82.78357960996472,
+   "stages": {
+    "continuum": {
+     "iterations": 77680,
+     "seconds": 37.1
+    },
+    "velocity": {
+     "iterations": 55657,
+     "seconds": 26.6
+    },
+    "columns": {
+     "iterations": 144691,
+     "seconds": 67.3
+    }
+   },
+   "continuum_at_bound_rows": 128
+  },
+  {
+   "label": "H_trf",
+   "directory_name": "h_trf",
+   "created": "2026-12-19T02:46:53",
+   "jax": "0.11.2",
+   "commit": "a5e745a",
+   "driver_commits": [
+    "a5e745a"
+   ],
+   "fitter_commits": [
+    "a5e745a"
+   ],
+   "solver": "trf",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 340.67,
+   "driver_seconds": 339,
+   "order_frames": 248,
+   "reused_compilation": 248,
+   "unconverged": 11,
+   "suspect": 0,
+   "residual_z_rms_median": 1.4763606456976994,
+   "residual_z_rms_max": 33.228516456627645,
+   "stages": {
+    "continuum": {
+     "iterations": 7900,
+     "seconds": 26.5
+    },
+    "velocity": {
+     "iterations": 15351,
+     "seconds": 49.6
+    },
+    "columns": {
+     "iterations": 10879,
+     "seconds": 39.2
+    }
+   },
+   "continuum_at_bound_rows": 219
+  },
+  {
+   "label": "H_trf_warm",
+   "directory_name": "pr_H_trf_warm",
+   "created": "2026-12-19T19:02:11",
+   "jax": "0.11.2",
+   "commit": "a5e745a",
+   "driver_commits": [
+    "a5e745a"
+   ],
+   "fitter_commits": [
+    "a5e745a"
+   ],
+   "solver": "trf",
+   "blaze": false,
+   "jitter": "constant",
+   "continuum_start": "constant",
+   "wall_seconds": 264.96,
+   "driver_seconds": 264,
+   "order_frames": 248,
+   "reused_compilation": 248,
+   "unconverged": 10,
+   "suspect": 0,
+   "residual_z_rms_median": 1.4763606462033456,
+   "residual_z_rms_max": 33.2285164566424,
+   "stages": {
+    "continuum": {
+     "iterations": 8438,
+     "seconds": 24.5
+    },
+    "velocity": {
+     "iterations": 15465,
+     "seconds": 42.8
+    },
+    "columns": {
+     "iterations": 11103,
+     "seconds": 35.3
+    }
+   },
+   "continuum_at_bound_rows": 218,
+   "note": "same cache directory as H_trf"
+  }
+ ],
+ "comparisons": [
+  {
+   "a": "K_main",
+   "b": "K_lbfgsb",
+   "rows": 237,
+   "objective_b_minus_a": {
+    "median": -1.701589280855842e-05,
+    "b_lower_by_more_than_0.5": 18,
+    "b_higher_by_more_than_0.5": 25,
+    "max": 90.36056042641576,
+    "min": -393.3045559813163
+   },
+   "residual_z_rms_b_minus_a": {
+    "median": -3.121757097268585e-08,
+    "max_abs": 1.6549496677101405
+   },
+   "log_column_scale_change": {
+    "H2O": {
+     "rows": 237,
+     "median_abs": 3.113681084077058e-06,
+     "p90_abs": 0.0016791815049092664,
+     "max_abs": 0.04640880395509617
+    },
+    "CO2": {
+     "rows": 126,
+     "median_abs": 3.3743206788415525e-06,
+     "p90_abs": 0.01667713608098803,
+     "max_abs": 3.329537464233664
+    },
+    "CH4": {
+     "rows": 121,
+     "median_abs": 1.0327605064613943e-06,
+     "p90_abs": 0.0025641665416841486,
+     "max_abs": 0.056928547462729795
+    },
+    "CO": {
+     "rows": 30,
+     "median_abs": 2.4533989945216272e-05,
+     "p90_abs": 0.0002740770016601975,
+     "max_abs": 0.0008550574111908515
+    },
+    "N2O": {
+     "rows": 40,
+     "median_abs": 1.152052127740416e-06,
+     "p90_abs": 6.62259091660095e-06,
+     "max_abs": 0.0003426266917729015
+    }
+   }
+  },
+  {
+   "a": "K_lbfgsb",
+   "b": "K_trf",
+   "rows": 237,
+   "objective_b_minus_a": {
+    "median": -0.0005761330048699165,
+    "b_lower_by_more_than_0.5": 60,
+    "b_higher_by_more_than_0.5": 5,
+    "max": 3.983659320798779,
+    "min": -329.1866813205288
+   },
+   "residual_z_rms_b_minus_a": {
+    "median": -6.278604018916667e-07,
+    "max_abs": 1.0685602209597644
+   },
+   "log_column_scale_change": {
+    "H2O": {
+     "rows": 237,
+     "median_abs": 2.2792991373199456e-06,
+     "p90_abs": 0.0032552908580990806,
+     "max_abs": 0.05395575640467354
+    },
+    "CO2": {
+     "rows": 126,
+     "median_abs": 2.221532303733377e-06,
+     "p90_abs": 0.025296058031847972,
+     "max_abs": 3.0643825448767297
+    },
+    "CH4": {
+     "rows": 121,
+     "median_abs": 2.3609370909741245e-06,
+     "p90_abs": 0.00818166708937354,
+     "max_abs": 0.11235854112518057
+    },
+    "CO": {
+     "rows": 30,
+     "median_abs": 2.7676768088388815e-05,
+     "p90_abs": 0.000249437093459422,
+     "max_abs": 0.0009433765451406506
+    },
+    "N2O": {
+     "rows": 40,
+     "median_abs": 8.967433176437778e-07,
+     "p90_abs": 5.898696305456886e-06,
+     "max_abs": 0.000158203405567936
+    }
+   }
+  },
+  {
+   "a": "K_trf",
+   "b": "K_trf_warm",
+   "rows": 237,
+   "objective_b_minus_a": {
+    "median": 0.0,
+    "b_lower_by_more_than_0.5": 0,
+    "b_higher_by_more_than_0.5": 0,
+    "max": 0.001858695664395782,
+    "min": -0.010378208039810488
+   },
+   "residual_z_rms_b_minus_a": {
+    "median": 2.220446049250313e-16,
+    "max_abs": 3.891093145291791e-05
+   },
+   "log_column_scale_change": {
+    "H2O": {
+     "rows": 237,
+     "median_abs": 3.665956427312267e-13,
+     "p90_abs": 1.0473701106406002e-08,
+     "max_abs": 1.0933002718371831e-05
+    },
+    "CO2": {
+     "rows": 126,
+     "median_abs": 9.80118763926896e-15,
+     "p90_abs": 1.7852252991862327e-08,
+     "max_abs": 0.00010124255175708585
+    },
+    "CH4": {
+     "rows": 121,
+     "median_abs": 5.695270643979455e-12,
+     "p90_abs": 3.441659147994727e-08,
+     "max_abs": 1.4982638966285129e-06
+    },
+    "CO": {
+     "rows": 30,
+     "median_abs": 3.570060913560269e-13,
+     "p90_abs": 1.2348533345862935e-08,
+     "max_abs": 2.7082657972216095e-05
+    },
+    "N2O": {
+     "rows": 40,
+     "median_abs": 1.4110310142534388e-12,
+     "p90_abs": 2.6451706439242444e-08,
+     "max_abs": 3.04320008220893e-07
+    }
+   }
+  },
+  {
+   "a": "H_main",
+   "b": "H_lbfgsb",
+   "rows": 248,
+   "objective_b_minus_a": {
+    "median": 0.0006188008019307745,
+    "b_lower_by_more_than_0.5": 17,
+    "b_higher_by_more_than_0.5": 28,
+    "max": 2096.503063416593,
+    "min": -995.7569242678655
+   },
+   "residual_z_rms_b_minus_a": {
+    "median": 8.382196241552009e-07,
+    "max_abs": 62.62409200076946
+   },
+   "log_column_scale_change": {
+    "H2O": {
+     "rows": 248,
+     "median_abs": 0.00016506379517070013,
+     "p90_abs": 0.003703903403264112,
+     "max_abs": 0.20765684027862308
+    },
+    "CO2": {
+     "rows": 150,
+     "median_abs": 0.00012524830434563344,
+     "p90_abs": 0.03215481128591707,
+     "max_abs": 1.988976361746697
+    },
+    "CH4": {
+     "rows": 138,
+     "median_abs": 6.731395447357597e-05,
+     "p90_abs": 0.007567570335820558,
+     "max_abs": 0.17430232407198923
+    }
+   }
+  },
+  {
+   "a": "H_lbfgsb",
+   "b": "H_trf",
+   "rows": 248,
+   "objective_b_minus_a": {
+    "median": -0.07037170840112594,
+    "b_lower_by_more_than_0.5": 49,
+    "b_higher_by_more_than_0.5": 0,
+    "max": 0.4714805190287734,
+    "min": -2128.2685616221565
+   },
+   "residual_z_rms_b_minus_a": {
+    "median": -9.23888292604369e-05,
+    "max_abs": 81.64680290198618
+   },
+   "log_column_scale_change": {
+    "H2O": {
+     "rows": 248,
+     "median_abs": 0.00010954968165541312,
+     "p90_abs": 0.003337944019377357,
+     "max_abs": 0.6930899042353537
+    },
+    "CO2": {
+     "rows": 150,
+     "median_abs": 0.00010986002085180968,
+     "p90_abs": 0.013737939447843489,
+     "max_abs": 3.9999999989663926
+    },
+    "CH4": {
+     "rows": 138,
+     "median_abs": 3.4622764253495336e-05,
+     "p90_abs": 0.0067889570684098195,
+     "max_abs": 0.42577614415151094
+    }
+   }
+  },
+  {
+   "a": "H_trf",
+   "b": "H_trf_warm",
+   "rows": 248,
+   "objective_b_minus_a": {
+    "median": -1.1368683772161603e-12,
+    "b_lower_by_more_than_0.5": 0,
+    "b_higher_by_more_than_0.5": 0,
+    "max": 0.029046662112250488,
+    "min": -0.014026762150024297
+   },
+   "residual_z_rms_b_minus_a": {
+    "median": -3.1086244689504383e-15,
+    "max_abs": 5.834475891886015e-05
+   },
+   "log_column_scale_change": {
+    "H2O": {
+     "rows": 248,
+     "median_abs": 1.8005058555203846e-10,
+     "p90_abs": 2.1981990843134147e-07,
+     "max_abs": 0.002827598795525854
+    },
+    "CO2": {
+     "rows": 150,
+     "median_abs": 7.01505763200938e-11,
+     "p90_abs": 1.4511330234008552e-07,
+     "max_abs": 0.0054253537302113575
+    },
+    "CH4": {
+     "rows": 138,
+     "median_abs": 6.844385865359404e-11,
+     "p90_abs": 2.43294345650749e-08,
+     "max_abs": 7.856675456741069e-05
+    }
+   }
+  }
+ ]
+}
