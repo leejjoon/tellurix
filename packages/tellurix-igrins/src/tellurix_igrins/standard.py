@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 import re
 from pathlib import Path
 import time
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 from typing import Mapping
 
 import numpy as np
@@ -179,8 +179,8 @@ class StandardFitSettings:
         if self.continuum_start not in ("linear", "constant"):
             raise ValueError(f"unknown continuum start {self.continuum_start!r}; "
                              "use 'linear' or 'constant'")
-        if self.solver not in ("lbfgsb", "trf"):
-            raise ValueError(f"unknown solver {self.solver!r}; use 'lbfgsb' or 'trf'")
+        if self.solver not in ("lbfgsb", "trf", "lm"):
+            raise ValueError(f"unknown solver {self.solver!r}; use 'lbfgsb', 'trf' or 'lm'")
         if self.jitter not in ("constant", "proportional"):
             raise ValueError(f"unknown jitter {self.jitter!r}; use 'constant' or 'proportional'")
         unknown = set(self.order_rule) - set(ORDER_RULE)
@@ -471,6 +471,151 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
     rebound onto this frame, a fresh one when it could not.
     """
 
+    from tellurix import fit_order
+
+    frame = _prepare_frame(context, observation, settings, objective, response=response,
+                           blaze=blaze, blaze_fallback=blaze_fallback)
+    fit_model, order, objective = context["fit_model"], frame.order, frame.objective
+    parameters = frame.parameters
+    stages = []
+    schedule = stages_for(settings.stellar)
+    for position, stage in enumerate(schedule):
+        began = time.time()
+        result = fit_order(
+            fit_model, order, parameters,
+            _frame_bounds(context, settings, frame, stage, parameters),
+            objective=objective,
+            # Under L-BFGS-B only this call ever compiles the Hessian, and that
+            # compilation costs 8.2 s against 3.1 ms to run it (TRF uses its
+            # Jacobian instead). The intermediate stages' covariances are thrown
+            # away, so only the last stage asks.
+            covariance=(position == len(schedule) - 1) and settings.covariance,
+            solver=settings.solver)
+        parameters = result.parameters
+        stages.append({"stage": stage, "success": bool(result.success),
+                       "objective": result.objective, "iterations": result.iterations,
+                       "seconds": round(time.time() - began, 1)})
+    _mark(frame, "stages")
+    return _finish_frame(context, observation, settings, frame, result, stages,
+                         write_arrays=write_arrays, output_dir=output_dir), objective
+
+
+def fit_frames(context, observations, settings: StandardFitSettings, objective, *,
+               responses=None, write_arrays=True, blaze=None, blaze_fallback=False,
+               output_dir=None, pad_to=None):
+    """Fit one order in several frames; under ``solver="lm"`` all at once.
+
+    Returns ``(outcomes, objective)``: one ``(observation, row)`` or
+    ``(observation, exception)`` per frame, in order -- a frame that fails is
+    reported, never fatal, as with :func:`fit_one` -- and the objective to
+    carry to the next call.
+
+    With the device solver every stage of every frame that shares the compiled
+    objective is one :func:`tellurix.fit_orders` call: each frame keeps its own
+    start, bounds and free set, and the stages run in lockstep. A stage's
+    ``seconds`` in each row is then the batch's time shared equally, and
+    ``batch_seconds`` / ``batch_frames`` say what was shared. ``pad_to`` fixes
+    the batch size so that a frame that failed does not compile a new program.
+    Any other solver fits the frames one by one exactly as :func:`fit_one` does.
+    """
+
+    from tellurix import fit_orders
+
+    responses = [None] * len(observations) if responses is None else list(responses)
+    outcomes = [None] * len(observations)
+
+    def timed(index, observation, began, row):
+        row["seconds"] = round(time.time() - began, 1)
+        outcomes[index] = (observation, row)
+
+    if settings.solver != "lm":
+        for index, (observation, response) in enumerate(zip(observations, responses)):
+            began = time.time()
+            try:
+                row, objective = fit_one(context, observation, settings, objective,
+                                         response=response, write_arrays=write_arrays,
+                                         blaze=blaze, blaze_fallback=blaze_fallback,
+                                         output_dir=output_dir)
+            except (RuntimeError, ValueError) as exc:
+                outcomes[index] = (observation, exc)
+                continue
+            timed(index, observation, began, row)
+        return outcomes, objective
+
+    began = time.time()
+    frames = {}
+    for index, (observation, response) in enumerate(zip(observations, responses)):
+        try:
+            frame = _prepare_frame(context, observation, settings, objective,
+                                   response=response, blaze=blaze, blaze_fallback=blaze_fallback)
+        except (RuntimeError, ValueError) as exc:
+            outcomes[index] = (observation, exc)
+            continue
+        objective = frame.objective
+        frames[index] = frame
+    prepared = time.time() - began
+
+    # Frames batch only when they share one compiled objective; one that could
+    # not be rebound (another wavelength grid) is a batch of its own.
+    groups = {}
+    for index, frame in frames.items():
+        groups.setdefault(id(frame.objective), []).append(index)
+    schedule = stages_for(settings.stellar)
+    results, stages = {}, {index: [] for index in frames}
+    parameters = {index: frame.parameters for index, frame in frames.items()}
+    for members in groups.values():
+        shared = frames[members[0]].objective
+        for position, stage in enumerate(schedule):
+            started = time.time()
+            fitted = fit_orders(
+                context["fit_model"], [frames[i].order for i in members],
+                [parameters[i] for i in members],
+                [_frame_bounds(context, settings, frames[i], stage, parameters[i])
+                 for i in members],
+                shared, covariance=(position == len(schedule) - 1) and settings.covariance,
+                pad_to=pad_to)
+            seconds = time.time() - started
+            for i, result in zip(members, fitted):
+                results[i] = result
+                parameters[i] = result.parameters
+                stages[i].append({"stage": stage, "success": bool(result.success),
+                                  "objective": result.objective,
+                                  "iterations": result.iterations,
+                                  "seconds": round(seconds / len(members), 2),
+                                  "batch_seconds": round(seconds, 2),
+                                  "batch_frames": len(members)})
+        for i in members:
+            frames[i].timing["stages"] = round(sum(s["seconds"] for s in stages[i]), 2)
+
+    share = prepared / max(len(frames), 1)
+    for index, frame in frames.items():
+        observation = observations[index]
+        started = time.time()
+        # Each frame's later timings start when its own finishing does.
+        frame.clock[0] = started
+        try:
+            frame.objective.rebind(frame.order)
+            row = _finish_frame(context, observation, settings, frame, results[index],
+                                stages[index], write_arrays=write_arrays, output_dir=output_dir)
+        except (RuntimeError, ValueError) as exc:
+            outcomes[index] = (observation, exc)
+            continue
+        row["seconds"] = round(share + sum(s["seconds"] for s in stages[index])
+                               + time.time() - started, 1)
+        outcomes[index] = (observation, row)
+    return outcomes, objective
+
+
+def _prepare_frame(context, observation, settings: StandardFitSettings, objective, *,
+                   response=None, blaze=None, blaze_fallback=False):
+    """Everything of one frame's fit that comes before the stages.
+
+    The order cut and masked, the blaze and response divided out, the start,
+    the stellar-velocity rule, and the compiled objective rebound onto this
+    frame (or built). Returned as a namespace the stages and
+    :func:`_finish_frame` read.
+    """
+
     from tellurix import (
         ArrayOpacityBackend, OrderObjective, TelluricModel, TelluricParameters, SpectralOrder,
         chebyshev_continuum, fit_order, ils_fingerprint, log_continuum_start,
@@ -478,12 +623,11 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
     )
 
     rule = settings.order_rule
-    timing, started = {}, time.time()
+    timing, clock = {}, [time.time()]
 
     def mark(name):
-        nonlocal started
-        timing[name] = round(time.time() - started, 2)
-        started = time.time()
+        timing[name] = round(time.time() - clock[0], 2)
+        clock[0] = time.time()
 
     number = context["number"]
     model, fit_model = context["model"], context["fit_model"]
@@ -567,8 +711,10 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
             # only, never the value-and-gradient.
             objective.residuals(objective.codec.pack(parameters))
             objective.jacobian(objective.codec.pack(parameters))
-        else:
+        elif settings.solver == "lbfgsb":
             objective(objective.codec.pack(parameters))
+        # The device solver ("lm") is one compiled program of its own, built on
+        # its first call; compiling anything here would be wasted.
     mark("compile_objective")
 
     # From this frame's own flux only -- never another frame's fit, which would
@@ -584,28 +730,48 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
             bounds=[first[f"continuum_{index}"] for index in range(degree + 1)])
     mark("continuum_start")
 
-    stages = []
-    schedule = stages_for(settings.stellar)
-    for position, stage in enumerate(schedule):
-        began = time.time()
-        result = fit_order(
-            fit_model, order, parameters,
-            stage_bounds(stage, model.species, context["free_species"], parameters, degree,
-                         fit_stellar=fit_stellar,
-                         continuum_bound=rule["continuum_bound"], fixed_columns=fixed,
-                         constant_bound=rule["continuum_constant_bound"]),
-            objective=objective,
-            # Under L-BFGS-B only this call ever compiles the Hessian, and that
-            # compilation costs 8.2 s against 3.1 ms to run it (TRF uses its
-            # Jacobian instead). The intermediate stages' covariances are thrown
-            # away, so only the last stage asks.
-            covariance=(position == len(schedule) - 1) and settings.covariance,
-            solver=settings.solver)
-        parameters = result.parameters
-        stages.append({"stage": stage, "success": bool(result.success),
-                       "objective": result.objective, "iterations": result.iterations,
-                       "seconds": round(time.time() - began, 1)})
-    mark("stages")
+    return SimpleNamespace(
+        extracted=extracted, level=level, order=order, blaze_pixels=blaze_pixels,
+        degree=degree, fixed=fixed, fit_stellar=fit_stellar, velocity_chi=velocity_chi,
+        parameters=parameters, objective=objective, reused=reused,
+        timing=timing, clock=clock, response=response)
+
+
+def _frame_bounds(context, settings, frame, stage, parameters):
+    rule = settings.order_rule
+    return stage_bounds(stage, context["model"].species, context["free_species"], parameters,
+                        frame.degree, fit_stellar=frame.fit_stellar,
+                        continuum_bound=rule["continuum_bound"], fixed_columns=frame.fixed,
+                        constant_bound=rule["continuum_constant_bound"])
+
+
+def _mark(frame, name):
+    frame.timing[name] = round(time.time() - frame.clock[0], 2)
+    frame.clock[0] = time.time()
+
+
+def _finish_frame(context, observation, settings: StandardFitSettings, frame, result, stages, *,
+                  write_arrays=True, output_dir=None):
+    """Everything of one frame's fit after the stages: products, arrays, the row."""
+
+    from tellurix import (
+        ArrayOpacityBackend, OrderObjective, TelluricModel, TelluricParameters, SpectralOrder,
+        chebyshev_continuum, fit_order, ils_fingerprint, log_continuum_start,
+        resample_stellar_continuum,
+    )
+
+
+    rule = settings.order_rule
+    number = context["number"]
+    model = context["model"]
+    profile, grid = context["profile"], context["grid"]
+    extracted, level, order = frame.extracted, frame.level, frame.order
+    blaze_pixels, fit_stellar, velocity_chi = frame.blaze_pixels, frame.fit_stellar, frame.velocity_chi
+    objective, reused, response, timing = frame.objective, frame.reused, frame.response, frame.timing
+    parameters = result.parameters
+
+    def mark(name):
+        _mark(frame, name)
 
     # The star alone, compiled once per order and kept beside the objective it
     # belongs to: called eagerly, predict dispatches op by op and cost 70 ms an
@@ -837,7 +1003,9 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         float(np.sqrt(np.nanmean(np.asarray(response)[np.asarray(order.mask)] ** 2)))
         if response is not None else 0.0)
     row["_record"]["response_pattern_rms"] = row["response_pattern_rms"]
-    return row, objective
+    return row
+
+
 
 
 def run_provenance(driver: Path, paths: DataPaths, settings: StandardFitSettings, observations,

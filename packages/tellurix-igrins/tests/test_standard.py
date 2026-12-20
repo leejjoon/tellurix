@@ -92,6 +92,7 @@ def test_a_whole_frame_summary_supersedes_the_shards_left_beside_it(tmp_path):
 def test_the_fit_uses_lbfgsb_unless_told_otherwise():
     assert StandardFitSettings().solver == "trf"
     assert StandardFitSettings(solver="trf").solver == "trf"
+    assert StandardFitSettings(solver="lm").solver == "lm"
     with pytest.raises(ValueError, match="unknown solver"):
         StandardFitSettings(solver="newton")
 

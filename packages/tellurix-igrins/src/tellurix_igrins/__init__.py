@@ -41,7 +41,7 @@ from .igrins import (
     surface_conditions,
     zenith_angle_deg,
 )
-from .standard import (StandardFitSettings, build_order_context, fit_one, flag_suspect_rows,
+from .standard import (StandardFitSettings, build_order_context, fit_frames, fit_one, flag_suspect_rows,
                        summary_paths)
 
 __all__ = [
@@ -76,5 +76,6 @@ __all__ = [
     "zenith_angle_deg",
     "StandardFitSettings",
     "build_order_context",
+    "fit_frames",
     "fit_one",
 ]
