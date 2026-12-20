@@ -563,17 +563,38 @@ def fit_frames(context, observations, settings: StandardFitSettings, objective, 
     schedule = stages_for(settings.stellar)
     results, stages = {}, {index: [] for index in frames}
     parameters = {index: frame.parameters for index, frame in frames.items()}
+    failed = {}
     for members in groups.values():
         shared = frames[members[0]].objective
         for position, stage in enumerate(schedule):
+            members = [i for i in members if i not in failed]
+            if not members:
+                break
             started = time.time()
-            fitted = fit_orders(
-                context["fit_model"], [frames[i].order for i in members],
-                [parameters[i] for i in members],
-                [_frame_bounds(context, settings, frames[i], stage, parameters[i])
-                 for i in members],
-                shared, covariance=(position == len(schedule) - 1) and settings.covariance,
-                pad_to=pad_to)
+
+            def solve(chosen):
+                return fit_orders(
+                    context["fit_model"], [frames[i].order for i in chosen],
+                    [parameters[i] for i in chosen],
+                    [_frame_bounds(context, settings, frames[i], stage, parameters[i])
+                     for i in chosen],
+                    shared, covariance=(position == len(schedule) - 1) and settings.covariance,
+                    pad_to=pad_to)
+
+            try:
+                fitted = solve(members)
+            except (RuntimeError, ValueError):
+                # One frame's bad start or bounds must not cost the others
+                # their fit: solve each alone (the same padded batch size, so
+                # nothing compiles) and report the one that fails, as a frame
+                # that fails under any other solver is.
+                fitted = []
+                for i in list(members):
+                    try:
+                        fitted.extend(solve([i]))
+                    except (RuntimeError, ValueError) as exc:
+                        failed[i] = exc
+                members = [i for i in members if i not in failed]
             seconds = time.time() - started
             for i, result in zip(members, fitted):
                 results[i] = result
@@ -587,6 +608,9 @@ def fit_frames(context, observations, settings: StandardFitSettings, objective, 
         for i in members:
             frames[i].timing["stages"] = round(sum(s["seconds"] for s in stages[i]), 2)
 
+    for index, exc in failed.items():
+        outcomes[index] = (observations[index], exc)
+        del frames[index]
     share = prepared / max(len(frames), 1)
     for index, frame in frames.items():
         observation = observations[index]
