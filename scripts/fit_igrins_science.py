@@ -117,7 +117,37 @@ def main() -> None:
         ArrayOpacityBackend, OrderObjective, SpectralOrder, StellarSpectrum, TelluricModel,
         TelluricParameters, chebyshev_continuum, fit_order, load_atmosphere_csv,
     )
-    from tellurix_igrins import NightCalibration, igrins_spectral_order, read_igrins_observation
+    from tellurix.record import file_sha256
+    from tellurix_igrins import (FlatBlaze, NightCalibration, divide_out_blaze,
+                                 igrins_spectral_order, read_igrins_observation)
+
+    def calibration_blaze(calibration):
+        """The FlatBlaze the calibration's standards divided out, or None.
+
+        Found by name when the recorded path is gone (a run in another checkout
+        or worktree) and held to the recorded hash either way: dividing by any
+        other blaze would apply the calibration's pattern to a differently
+        normalized spectrum.
+        """
+        if not any(o.blaze_applied for o in calibration.orders.values()):
+            return None
+        recorded = calibration.source.get("blaze")
+        if not recorded:
+            raise SystemExit(f"the {calibration.band} calibration divided out a blaze but does "
+                             "not name it")
+        path = Path(recorded)
+        if not path.is_absolute():
+            path = root / path
+        if not path.exists():
+            path = root / "data/calibration" / Path(recorded).name
+        expected = calibration.source.get("blaze_sha256")
+        if not path.exists() or (expected and file_sha256(path) != expected):
+            raise SystemExit(f"the {calibration.band} calibration divided out {recorded} "
+                             f"(sha256 {expected}); no such file matches it")
+        blaze = FlatBlaze.load(path)
+        if blaze.band != calibration.band:
+            raise SystemExit(f"{path} is a {blaze.band} blaze for a {calibration.band} calibration")
+        return path, blaze
 
     calibrations = {}
     for path in args.calibration:
@@ -137,6 +167,10 @@ def main() -> None:
     for band, frames in sorted(bands.items()):
         calibration, calibration_path = calibrations[band]
         config = calibration.source["config"]
+        found_blaze = calibration_blaze(calibration)
+        if found_blaze is not None:
+            print(f"{band}: dividing out {found_blaze[0].name} in the orders the "
+                  "calibration's standards divided it out of")
         # The order rule the calibration's own run used, not today's default.
         rule = {**ORDER_RULE, **{key: config[key] for key in ORDER_RULE if key in config}}
         profile_path = args.profile or Path(calibration.source["inputs"]["profile"])
@@ -220,6 +254,16 @@ def main() -> None:
                 except ValueError as exc:
                     print(f"  {band}{number} {exposure(observation)}: skipped ({exc})")
                     continue
+                # The blaze first, then the pattern: the order the standards
+                # applied them in, so the pattern divides what it was measured on.
+                blaze_pixels = None
+                if ocal.blaze_applied:
+                    blaze_pixels = found_blaze[1].blaze_on(number, extracted.pixel)
+                    if blaze_pixels is None:
+                        print(f"  {band}{number} {exposure(observation)}: skipped (the "
+                              "calibration divided out a blaze this frame's pixels lack)")
+                        continue
+                    order, blaze_pixels = divide_out_blaze(order, blaze_pixels)
                 pattern = ocal.pattern_on(order.wavelength_vacuum_nm)
                 scale = 1.0 + np.clip(pattern, -0.8, 5.0)
                 order = SpectralOrder(
@@ -254,7 +298,7 @@ def main() -> None:
                 work[(exposure(observation), number)] = {
                     "observation": observation, "order": order, "start": start,
                     "per_order": per_order, "water_free": water_free, "pattern": pattern,
-                    "dry_free": dry_free,
+                    "dry_free": dry_free, "blaze": blaze_pixels,
                     "objective": objective, "extracted": extracted,
                 }
             contexts[number] = (context, star_model)
@@ -367,6 +411,10 @@ def main() -> None:
                 corrected=observed / np.maximum(effective, 1e-6),
                 corrected_uncertainty=sigma / np.maximum(effective, 1e-6),
                 continuum=continuum, response_pattern=w["pattern"][axis],
+                # Where the calibration's standards had the lamp blaze divided
+                # out, so did this frame: observed and corrected are then in
+                # blaze-divided units, and this is the blaze to multiply back.
+                **({} if w["blaze"] is None else {"blaze": np.asarray(w["blaze"])[axis]}),
                 **({} if "clip_mask" not in w else {"clipped": w["clip_mask"][axis]}))
             row = {
                 "order": number, "name": name,
@@ -381,6 +429,7 @@ def main() -> None:
                 "log_column_H2O_per_order": float(w["per_order"].log_column_scales.get("H2O", 0.0)),
                 "water_free": w["water_free"],
                 "clipped_fraction": w.get("clipped_fraction"),
+                "blaze_applied": w["blaze"] is not None,
             }
             rows_by_frame[key].append(row)
             record_rows[band].append({
@@ -408,6 +457,7 @@ def main() -> None:
                 "velocity_shift": (clipped_shifts or shifts)[key]["velocity_kms"],
                 "co2_shift": (clipped_shifts or shifts)[key].get("log_column_CO2", 0.0),
                 "ch4_shift": (clipped_shifts or shifts)[key].get("log_column_CH4", 0.0),
+                "blaze_applied": row["blaze_applied"],
             })
 
         for key, rows in rows_by_frame.items():
@@ -495,6 +545,10 @@ def main() -> None:
             inputs={"calibration": str(calibration_path),
                     "calibration_record": calibration.source["record"],
                     "frames": [r["frame"] for r in rows],
+                    **({} if calibration.source.get("blaze") is None
+                       or not any(r["blaze_applied"] for r in rows)
+                       else {"blaze": calibration.source["blaze"],
+                             "blaze_sha256": calibration.source.get("blaze_sha256") or ""}),
                     **{k: v for k, v in calibration.source["inputs"].items()
                        if k.startswith("hitran_h2o_pressure_shift")}},
             parameter_names=names, species=species,
@@ -503,7 +557,7 @@ def main() -> None:
             extra_columns=(("band", "S256"), ("order_number", "i4"), ("order_source", "S64"),
                            ("airmass", "f8"), ("zenith_angle_deg", "f8"), ("mjd", "f8"),
                            ("object", "S256"), ("water_shift", "f8"), ("velocity_shift", "f8"),
-                           ("co2_shift", "f8"), ("ch4_shift", "f8")))
+                           ("co2_shift", "f8"), ("ch4_shift", "f8"), ("blaze_applied", "?")))
     print(f"\n{sum(len(r) for r in record_rows.values())} order-frames in "
           f"{time.time() - started:.0f} s -> {args.output_dir}")
 

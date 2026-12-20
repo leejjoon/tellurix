@@ -22,13 +22,19 @@ UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_fit.py --summary <
 ```
 
 Science frames (see `docs/igrins_science.md`) are corrected against a night's
-calibration, built once from that night's standards run -- fitted with `--blaze
-none`, because the science fit divides out no blaze and `from_run` refuses a
-blazed run:
+calibration, built once from that night's standards run. Since 2026-12-19 the
+recipe fits them with the night's lamp blaze, the driver's default: the
+calibration records which orders had it divided out (with its SHA-256) and the
+science fit divides the same blaze out of those orders
+(`OrderCalibration.blaze_applied`, `divide_out_blaze`; `docs/igrins_science.md`
+for what that changes). The published calibrations were built without it, and
+still load and apply unchanged. A night that borrows the master pattern is the
+exception: the master was measured without a blaze, so `--response-pattern`
+turns it off:
 
 ```bash
 UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py --night 20181220 --objtype TAR --list
-UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_standard.py --spec <the night's standards> --blaze none --output-dir <standards run> ...
+UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_standard.py --spec <the night's standards> --output-dir <standards run> ...
 UV_CACHE_DIR=.uv-cache uv run python scripts/build_igrins_calibration.py --run-dir <standards run> --output data/calibration/<night>_<band>.h5
 UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_science.py --spec <SDCH and SDCK of the frames> --calibration <H.h5> <K.h5> --clip-sigma 3 --dry-shift
 UV_CACHE_DIR=.uv-cache uv run python scripts/summarize_igrins_science.py --runs <output dirs> --output docs/<report>.json
@@ -92,9 +98,12 @@ usable blaze for is, under `auto` only (`fit_one(..., blaze_fallback=True)`), fi
 without one (`blaze_applied` false in its row) rather than dropped; a blaze named
 with `--blaze <file>` still drops it, so the `blazeB9_*` runs reproduce. Those are the deepest telluric orders
 (DCT 2018 K72-73, K89-95, H98, H121-124 -- 77 K and 48 H order-frames).
-**Science fits divide out no blaze**, so `NightCalibration.from_run` refuses to
-measure a pattern from a blazed run (refit the standards with `--blaze none`), and
-`--response-pattern` turns `auto` off, its master having been measured without one. Without the blaze, DCT 2018
+**A calibration from a blazed run carries the blaze to the science fit**, per
+order and held to its hash (see above); a master pattern was measured without a
+blaze, so `from_run` with `master=` and `MasterPattern.from_calibrations` refuse
+a blazed calibration, `--response-pattern` turns `auto` off, and
+`validate_igrins_transfer.py`, whose refit divides out no blaze, refuses a blazed
+run. Without the blaze, DCT 2018
 H117 -- two short fitted windows, the rest masked -- failed outright under
 L-BFGS-B: the log continuum dropped to ~0 over one window, where its gradient
 vanishes, and the jitter grew to 40x the noise; 8 of 9 frames "converged" at

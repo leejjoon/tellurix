@@ -52,6 +52,10 @@ class OrderCalibration:
     pattern_wavenumber_cm1: np.ndarray | None = None
     pattern: np.ndarray | None = None
     frames: tuple[str, ...] = ()
+    # Whether the standards behind this order had the lamp blaze divided out.
+    # A science fit divides the same blaze out of the same orders, or the
+    # pattern and the continuum mean something else there.
+    blaze_applied: bool = False
 
     def __post_init__(self) -> None:
         mjd = np.asarray(self.water_mjd, dtype=float)
@@ -150,22 +154,37 @@ class NightCalibration:
         if "order_number" not in pages.dtype.names:
             raise ValueError(f"{record_path} names orders by row; run "
                              "scripts/migrate_igrins_order_names.py on it first")
-        # A science fit divides out no blaze, so a pattern measured on
-        # blaze-divided standards -- the third of the response the blaze left
-        # -- would leave the rest of it in the science spectrum.
-        if text(config.get("blaze", "")) and master is None and cache_dir is not None:
-            raise ValueError(f"{record_path} divided out a lamp blaze, which science fits do "
-                             "not; refit the standards with --blaze none for a calibration")
+        # Which rows had the lamp blaze divided out. A record written before
+        # the per-row column carries the run's choice for every row.
+        if "blaze_applied" in pages.dtype.names:
+            blazed_rows = np.asarray(pages["blaze_applied"], dtype=bool)
+        else:
+            blazed_rows = np.full(len(pages), bool(text(config.get("blaze", ""))))
+        # A master pattern was measured on standards without a blaze; under a
+        # blaze it would describe a different response.
+        if master is not None and blazed_rows.any():
+            raise ValueError(f"{record_path} divided out a lamp blaze, and a master pattern "
+                             "was measured without one; refit the standards with --blaze none")
         excluded = {str(f) for f in exclude}
-        pages = pages[[text(f) not in excluded for f in pages["frame"]]]
+        keep = np.array([text(f) not in excluded for f in pages["frame"]], dtype=bool)
+        pages, blazed_rows = pages[keep], blazed_rows[keep]
         bands = {text(b) for b in pages["band"]}
         if len(bands) != 1:
             raise ValueError(f"a calibration is one band; {record_path} holds {sorted(bands)}")
         band = bands.pop()
 
-        orders = {}
+        orders, mixed = {}, {}
         for number in sorted({int(n) for n in pages["order_number"]}):
-            rows = pages[pages["order_number"] == number]
+            selected = pages["order_number"] == number
+            rows, blazed = pages[selected], blazed_rows[selected]
+            # Under --blaze auto an order the lamp covers in some frames and not
+            # others is fitted both ways. The two halves measure different
+            # responses, so the order keeps the majority (no blaze on a tie) and
+            # the other frames are left out of it.
+            applied = bool(blazed.sum() > len(blazed) / 2)
+            if (blazed != applied).any():
+                mixed[f"{band}{number}"] = sorted(text(f) for f in rows["frame"][blazed != applied])
+                rows = rows[blazed == applied]
             if len(rows) < minimum_frames:
                 continue
             frames = tuple(text(f) for f in rows["frame"])
@@ -184,7 +203,8 @@ class NightCalibration:
                 lsf_sigma_kms=float(np.median(rows["lsf_sigma_kms"])),
                 water_mjd=np.asarray(rows["mjd"], dtype=float),
                 water_log_column=np.asarray(rows["log_column_H2O"], dtype=float),
-                pattern_wavenumber_cm1=pattern_nu, pattern=pattern, frames=frames)
+                pattern_wavenumber_cm1=pattern_nu, pattern=pattern, frames=frames,
+                blaze_applied=applied)
         source = {
             "record": str(record_path), "record_sha256": file_sha256(record_path),
             "cache_dir": None if cache_dir is None else str(cache_dir),
@@ -194,6 +214,11 @@ class NightCalibration:
             "excluded": sorted(excluded), "smooth_pixels": smooth_pixels,
             "minimum_frames": minimum_frames, "species": species,
             "config": config, "inputs": inputs,
+            # The blaze a science fit must divide out of the blazed orders, held
+            # to its hash; frames left out of an order fitted both ways.
+            "blaze": text(inputs.get("blaze", config.get("blaze", ""))) or None,
+            "blaze_sha256": text(inputs.get("blaze_sha256", "")) or None,
+            "blaze_mixed_frames_left_out": mixed,
         }
         return cls(band=band, orders=orders, source=source)
 
@@ -213,6 +238,7 @@ class NightCalibration:
                 group.attrs["velocity_kms"] = order.velocity_kms
                 group.attrs["lsf_sigma_kms"] = order.lsf_sigma_kms
                 group.attrs["frames"] = json.dumps(list(order.frames))
+                group.attrs["blaze_applied"] = bool(order.blaze_applied)
                 group["water_mjd"] = order.water_mjd
                 group["water_log_column"] = order.water_log_column
                 if order.pattern is not None:
@@ -242,7 +268,9 @@ class NightCalibration:
                     pattern_wavenumber_cm1=(group["pattern_wavenumber_cm1"][:].astype(float)
                                             if "pattern" in group else None),
                     pattern=group["pattern"][:].astype(float) if "pattern" in group else None,
-                    frames=tuple(json.loads(text(group.attrs["frames"]))))
+                    frames=tuple(json.loads(text(group.attrs["frames"]))),
+                    # A file written before the key is a calibration without a blaze.
+                    blaze_applied=bool(group.attrs.get("blaze_applied", False)))
             source = json.loads(text(handle.attrs["source"]))
         return cls(band=band, orders=orders, source=source)
 
@@ -270,6 +298,13 @@ class MasterPattern:
         bands = {c.band for c in calibrations}
         if len(bands) != 1:
             raise ValueError(f"a master pattern is one band; got {sorted(bands)}")
+        # A pattern measured under a blaze is a different response from one
+        # without; a median over both would be neither.
+        blazed = [str(c.source.get("record", "")) for c in calibrations
+                  if any(o.blaze_applied for o in c.orders.values())]
+        if blazed:
+            raise ValueError(f"a master pattern is measured without a blaze; {blazed} "
+                             "divided one out")
         orders = {}
         numbers = sorted({n for c in calibrations for n in c.orders})
         for number in numbers:

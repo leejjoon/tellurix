@@ -296,6 +296,11 @@ def main() -> None:
     from tellurix_igrins import NightCalibration, igrins_spectral_order, read_igrins_observation
 
     rows, inputs, config, physics, run_species = read_run(args.run_dir, args.record)
+    # The refit below divides out no lamp blaze, so against a blazed run's
+    # fits it would measure the blaze, not the transfer.
+    if str(config.get("blaze", "") or "") not in ("", "None"):
+        raise SystemExit(f"{args.run_dir} divided out a lamp blaze, which this test's refit "
+                         "does not; use a run made with --blaze none")
     # The order rule the run itself used, not today's default.
     rule = {**ORDER_RULE, **{key: config[key] for key in ORDER_RULE if key in config}}
     stellar_path = config["stellar"]

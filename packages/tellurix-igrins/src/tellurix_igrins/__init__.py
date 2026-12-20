@@ -11,6 +11,7 @@ import tellurix  # noqa: F401
 from .flat import (
     FlatBlaze,
     blaze_night,
+    divide_out_blaze,
     find_flat_blaze,
 )
 from .night import (
@@ -47,6 +48,7 @@ __all__ = [
     "continuum_level",
     "FlatBlaze",
     "blaze_night",
+    "divide_out_blaze",
     "find_flat_blaze",
     "flag_suspect_rows",
     "format_wat2_cards",
