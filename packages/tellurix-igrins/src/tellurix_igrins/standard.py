@@ -102,6 +102,7 @@ ORDER_RULE = MappingProxyType({
     # coefficient 3 sitting at its bound in 103 of them, which strangles the
     # continuum rather than regularising it.
     "continuum_bound": 5.0,
+    "continuum_constant_bound": 2.0,
     # The stellar velocity is fitted only where the star can tell: in an order
     # where shifting the A0V model across the whole +-60 km/s bound changes the
     # fit by less than this many sigma -- once the continuum has absorbed what
@@ -152,9 +153,12 @@ class StandardFitSettings:
     # same fit quality; constant stays the default until it is checked with the
     # A0V source. A record without the key started from the constant.
     continuum_start: str = "constant"
-    # Each stage's minimizer: "lbfgsb" or "trf", bounded least squares on the
-    # same objective (tellurix.fit_order). A record without the key used L-BFGS-B.
-    solver: str = "lbfgsb"
+    # Each stage's minimizer: "trf", bounded least squares on the same objective
+    # (tellurix.fit_order), or "lbfgsb". TRF since 2026-12-20: on eight
+    # band-nights it left 1-12 rows unconverged against L-BFGS-B's 48-87, at the
+    # same or lower median z, in 65-75% of the wall time. A record without the
+    # key used L-BFGS-B.
+    solver: str = "trf"
     # The extra noise's form (tellurix.OrderObjective): "constant" in flux, or
     # "proportional" to the model, a fractional error. A record without the key
     # fitted a constant.
@@ -212,7 +216,8 @@ def summary_paths(directory: Path, pattern: str = "*_summary.json") -> list[Path
 
 
 def stage_bounds(stage, model_species, free_species, parameters, degree, fit_stellar,
-                 continuum_bound=ORDER_RULE["continuum_bound"], fixed_columns=None):
+                 continuum_bound=ORDER_RULE["continuum_bound"], fixed_columns=None,
+                 constant_bound=ORDER_RULE["continuum_constant_bound"]):
     """Which parameters each stage frees, and within what range.
 
     A species in ``fixed_columns`` is pinned at its value in every stage.
@@ -248,7 +253,7 @@ def stage_bounds(stage, model_species, free_species, parameters, degree, fit_ste
             # constant term sits near zero. The blaze shape the rest describe
             # runs over a factor of a few across an order, which is wider than
             # the atlas needed but far short of the counts scale.
-            bounds[f"continuum_{index}"] = ((-2.0, 2.0) if index == 0
+            bounds[f"continuum_{index}"] = ((-constant_bound, constant_bound) if index == 0
                                             else (-continuum_bound, continuum_bound))
     bounds["log_jitter"] = ((np.log(1e-5), np.log(0.5)) if "log_jitter" in free
                             else pinned(parameters.log_jitter))
@@ -401,11 +406,11 @@ def build_order_context(observation, number, settings: StandardFitSettings, path
     }
 
 
-MAXIMUM_Z_RMS = 5.0
+MAXIMUM_Z_OVER_FRAME = 4.0
 MAXIMUM_Z_OVER_NEIGHBOURS = 3.0
 
 
-def flag_suspect_rows(rows, maximum_z=MAXIMUM_Z_RMS,
+def flag_suspect_rows(rows, maximum_over_frame=MAXIMUM_Z_OVER_FRAME,
                       maximum_over_neighbours=MAXIMUM_Z_OVER_NEIGHBOURS, neighbours=2):
     """Mark one frame's rows whose fit is not to be trusted, in place.
 
@@ -414,20 +419,27 @@ def flag_suspect_rows(rows, maximum_z=MAXIMUM_Z_RMS,
     gradient vanishes, and the jitter grew to 40x the noise to absorb the rest;
     eight of nine frames reported success at per-pixel z 40-83 (TRF, or the
     lamp blaze, fits them at z ~1). A row is suspect when its per-pixel z
-    exceeds ``maximum_z``, or ``maximum_over_neighbours`` times the median of
-    the ``neighbours`` orders either side in the same frame -- neighbours, not
-    other frames, because there the failure was shared by almost every frame.
-    Healthy rows reach z 3.6 in H and 3.5 in K on that night.
+    exceeds ``maximum_over_frame`` times the median z of its frame, or
+    ``maximum_over_neighbours`` times the median of the ``neighbours`` orders
+    either side in the same frame -- within the frame, not across frames,
+    because there the failure was shared by almost every frame. Relative to
+    the frame, not absolute: z grows with S/N where the model's own error
+    dominates, and a fixed z > 5 flagged 61 of 346 rows of the McDonald
+    2015-12-01 night, 58 in its S/N ~1000 frames, against 5 at 4x the frame.
+    The failed H117 rows sat at 29-42x their frame.
 
     Sets ``suspect`` and ``suspect_reason`` on each row and its record.
     """
 
     ordered = sorted(rows, key=lambda r: r["order"])
     z = np.asarray([r["residual_z_rms"] for r in ordered], dtype=float)
+    frame = float(np.median(z[np.isfinite(z)])) if np.isfinite(z).any() else np.nan
     for index, row in enumerate(ordered):
         reasons = []
-        if not np.isfinite(z[index]) or z[index] > maximum_z:
-            reasons.append(f"z {z[index]:.1f} > {maximum_z:g}")
+        if not np.isfinite(z[index]):
+            reasons.append("z not finite")
+        elif z[index] > maximum_over_frame * frame:
+            reasons.append(f"z {z[index]:.1f} > {maximum_over_frame:g}x frame {frame:.2f}")
         around = [z[j] for j in range(max(0, index - neighbours),
                                       min(len(ordered), index + neighbours + 1))
                   if j != index and np.isfinite(z[j])]
@@ -565,7 +577,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
         first = stage_bounds(stages_for(settings.stellar)[0], model.species,
                              context["free_species"], parameters, degree,
                              fit_stellar=fit_stellar,
-                             continuum_bound=rule["continuum_bound"], fixed_columns=fixed)
+                             continuum_bound=rule["continuum_bound"], fixed_columns=fixed,
+                             constant_bound=rule["continuum_constant_bound"])
         parameters = log_continuum_start(
             objective, parameters,
             bounds=[first[f"continuum_{index}"] for index in range(degree + 1)])
@@ -579,7 +592,8 @@ def fit_one(context, observation, settings: StandardFitSettings, objective, *, r
             fit_model, order, parameters,
             stage_bounds(stage, model.species, context["free_species"], parameters, degree,
                          fit_stellar=fit_stellar,
-                         continuum_bound=rule["continuum_bound"], fixed_columns=fixed),
+                         continuum_bound=rule["continuum_bound"], fixed_columns=fixed,
+                         constant_bound=rule["continuum_constant_bound"]),
             objective=objective,
             # Under L-BFGS-B only this call ever compiles the Hessian, and that
             # compilation costs 8.2 s against 3.1 ms to run it (TRF uses its

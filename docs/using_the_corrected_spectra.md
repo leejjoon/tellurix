@@ -103,7 +103,7 @@ wavelength and, for IGRINS, descending detector column.
 | `continuum` | the **fitted** Chebyshev — instrument and normalisation, *not* the star's continuum |
 | `stellar_continuum` | the stellar model's own physical continuum, where the model ships one |
 | `residual` | `observed - model_flux` |
-| `mask` | True where a pixel was fitted. Outside it, `corrected`, `model_flux`, `stellar_only`, `continuum` and `residual` are NaN in IGRINS standards runs made since 2026-12-19; older runs and science runs hold the fitted polynomial's extrapolation there, which reaches 1e10 and more -- never read them without `mask` or `reliable` |
+| `mask` | True where a pixel was fitted. Outside it, `corrected`, `model_flux`, `stellar_only`, `continuum` and `residual` are NaN in IGRINS standards runs made since 2026-12-19, and `corrected`, `corrected_uncertainty`, `model_flux`, `stellar_only` and `continuum` in IGRINS science runs made since 2026-12-20 (`effective_transmission` and `transmission` stay whole); older runs hold the fitted polynomial's extrapolation there, which reaches 1e10 and more -- never read them without `mask` or `reliable` |
 | `blaze` | present where the lamp blaze was divided out (a standards run under `--blaze auto`, or a science run whose calibration's standards had it): `observed` and `corrected` are then in blaze-divided units, and multiplying by `blaze` restores detector counts over the continuum level |
 | `reliable` | `mask` and transmission above 0.15 — **use this to select pixels** |
 

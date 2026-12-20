@@ -402,15 +402,22 @@ def main() -> None:
             pixel_sigma = float(np.median(sigma[mask]))
             name = w["extracted"].name
             stem = observation.path.name.split(".")[0]
+            # Outside the fitted pixels the continuum is the polynomial's
+            # extrapolation, which reaches 1e10 and more, and the flux is what
+            # the order rule threw away -- blank them, as the standards driver
+            # does. The two transmissions carry no continuum and stay whole.
+            def fitted(values):
+                return np.where(mask, values, np.nan)
+
             np.savez_compressed(
                 args.output_dir / f"{stem}_{name}.npz",
-                wavenumber_cm1=nu, observed=np.where(mask, observed, np.nan),
+                wavenumber_cm1=nu, observed=fitted(observed),
                 uncertainty=sigma, mask=mask, reliable=reliable,
-                model_flux=model_flux, stellar_only=star,
+                model_flux=fitted(model_flux), stellar_only=fitted(star),
                 effective_transmission=effective, transmission=transmission,
-                corrected=observed / np.maximum(effective, 1e-6),
-                corrected_uncertainty=sigma / np.maximum(effective, 1e-6),
-                continuum=continuum, response_pattern=w["pattern"][axis],
+                corrected=fitted(observed / np.maximum(effective, 1e-6)),
+                corrected_uncertainty=fitted(sigma / np.maximum(effective, 1e-6)),
+                continuum=fitted(continuum), response_pattern=w["pattern"][axis],
                 # Where the calibration's standards had the lamp blaze divided
                 # out, so did this frame: observed and corrected are then in
                 # blaze-divided units, and this is the blaze to multiply back.

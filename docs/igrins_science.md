@@ -221,7 +221,16 @@ UV_CACHE_DIR=.uv-cache uv run python scripts/download_rrisa_standard.py \
 # a new calibration comes from a standards run with the driver's defaults, which
 # divide out the night's lamp blaze:
 #   fit_igrins_standard.py --spec <the night's standards> --output-dir <standards run> ...
-# the published one below was built from ladder_a0v, fitted before the blaze default:
+# results-2026-12-20 carries one made that way, data/calibration/igrins_dct2018_blaze_{h,k}.h5,
+# from data/corrected/igrins/dct2018_a0v_blaze_{h,k} (A0V source, vsini 150, TRF, HITRAN
+# water shifts, the lamp blaze): with it LkCa 15's frame water shift is H +0.0005 and K
+# +0.0066 against -0.0026 and +0.0076, and its median residual/noise H 3.53 and K 2.36
+# against 3.51 and 2.31 -- several defaults change at once, so that is not the blaze alone.
+#   fit_igrins_standard.py --spec data/igrins/20181220_{0033,...,0108}/SDCH_*.spec.fits \
+#       --profile data/profiles/dct_2018.csv --stellar data/stellar/a0v_payne_zero_hk.npz \
+#       --vsini-kms 150 --output-dir data/corrected/igrins/dct2018_a0v_blaze_h
+# the published one below, used by every science run so far, was built from ladder_a0v,
+# fitted before the blaze default:
 UV_CACHE_DIR=.uv-cache uv run python scripts/build_igrins_calibration.py \
     --run-dir data/corrected/igrins/ladder_a0v --output data/calibration/igrins_dct2018_h.h5
 UV_CACHE_DIR=.uv-cache uv run python scripts/fit_igrins_science.py \

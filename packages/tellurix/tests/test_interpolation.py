@@ -11,7 +11,12 @@ def test_matches_jnp_interp_including_ends_and_repeats():
     xp[50] = xp[49]  # a zero-width interval
     fp = rng.normal(size=xp.size)
     x = np.concatenate([rng.uniform(-1.0, 11.0, 2000), xp, [xp[0], xp[-1]]])
-    np.testing.assert_array_equal(np.asarray(interp(x, xp, fp)), np.asarray(jnp.interp(x, xp, fp)))
+    # jnp.interp is jitted inside, so compare it with a compiled interp: run
+    # op by op, ours rounds the last bit differently on some CPUs (XLA fuses
+    # the compiled one into multiply-adds), and the model only ever runs it
+    # compiled.
+    np.testing.assert_array_equal(np.asarray(jax.jit(interp)(x, xp, fp)),
+                                  np.asarray(jnp.interp(x, xp, fp)))
 
 
 def test_gradients_match_and_no_device_loop():

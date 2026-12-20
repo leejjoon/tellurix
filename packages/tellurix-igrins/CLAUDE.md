@@ -109,12 +109,14 @@ L-BFGS-B: the log continuum dropped to ~0 over one window, where its gradient
 vanishes, and the jitter grew to 40x the noise; 8 of 9 frames "converged" at
 per-pixel z 40-83. TRF, or the blaze with either solver, fits them at z ~1.
 Every row now carries `jitter_over_noise` and `suspect` / `suspect_reason`
-(`flag_suspect_rows`: z > 5, or > 3x the median of the two orders either side in
-the same frame -- not other frames, which shared that failure). The jitter ratio
+(`flag_suspect_rows`: z > 4x its frame's median z, or > 3x the median of the two
+orders either side in the same frame -- not other frames, which shared that
+failure; until 2026-12-20 the first test was an absolute z > 5, see below). The jitter ratio
 is not itself a test: K92-94 sit near 30 on every run with z ~3. Without the
 blaze H104 of frame 0084 failed under both solvers too (z 33, 1.7 with it); with
-it the only suspect row of the night is H124 of frame 0100 (z 5.9), an order the
-lamp gives no blaze for.
+it the only suspect row of the night under z > 5 was H124 of frame 0100 (z 5.9,
+3.1x its frame), an order the lamp gives no blaze for; under 4x the frame there
+are none.
 
 The runs behind these numbers are in `docs/igrins_blaze_default.json`
 (`benchmarks/igrins_night_report.py`, each run named by commit). With TRF on DCT
@@ -127,21 +129,46 @@ The runs behind these numbers are in `docs/igrins_blaze_default.json`
   z 5.0 (H) and 5.5 (K) and 29 flags, while the two S/N ~200 frames sit at
   median z 1.0-1.3 with one flag each, both in H. z grows with S/N where the model's own error dominates, so an
   absolute threshold measures S/N, not failure. The neighbour rule flagged only
-  H124. Read `suspect` on such a night by its reason; a threshold relative to the
-  frame's own median z is the obvious fix and is not made.
+  H124. The test is now 4x the frame's own median z (2026-12-20): 5 flags on
+  that night, all H124 (z 4-5x frames at ~1), and none in K. On DCT 2018 it
+  still flags all nine failed H117 rows of the no-blaze L-BFGS-B run (29-42x
+  their frames) and H104 of frame 0084.
 - **With the blaze the constant continuum term binds.** `continuum_0` (bound +-2,
   not the rule's `continuum_bound`) ends on its bound in 138 of 248 H rows with
   TRF against 81 without the blaze, mostly at +2; its median is +1.45 because the
   even Chebyshev terms do not average to zero over the order. Rows on the bound
-  fit no worse (median z 1.19 against 1.28), so it costs nothing measurable here,
-  but a continuum prior (the next idea for H117-like failures) should start from
-  the bound and the normalization, not from a missing prior.
+  fit no worse (median z 1.19 against 1.28), so it costs nothing measurable here.
+  **The bound is a symptom, not the problem** (2026-12-20, `--continuum-constant-bound`,
+  order-rule `continuum_constant_bound`, default 2 as before). At +-20 nothing binds
+  `continuum_0` (median +1.48, at most +4.2), but `continuum_1` takes its place on
+  its +-5 bound in 148 of 248 H rows (41 before), the objective drops by more than
+  0.5 in 54 H and 4 K rows, and nothing a user reads moves: median z by 1e-4,
+  water by at most 0.011, the effective transmission by a median 0.07% of the
+  noise (at most 4.5%), unconverged rows 12 and 6-7 either way. The cause is the
+  continuum's axis: Chebyshev over the whole order, [-1, 1], while the fitted
+  pixels span a median 1.3 of those 2 units (48-60% of the pixels) and the
+  continuum varies by only ~0.18 in log over them. Degree 9 on part of its axis
+  is ill-conditioned -- large coefficients that cancel inside the fitted span and
+  explode outside it (the 1e10 extrapolations the array blanking hides). The
+  bounds act as a weak regularizer. Mapping the axis to the fitted span would
+  condition it, at the cost of changing `TelluricModel.predict`'s continuum axis
+  and every reader that rebuilds it; not done.
 - **TRF holds on a second epoch.** On McDonald 2015-12-01 it leaves 6 H and 1 K
   rows unconverged against L-BFGS-B's 48 and 54, at the same median z, in 71-75%
   of the wall time. Every large column change between the two solvers (K74, K94, up to
   2.2 in log scale) is a row L-BFGS-B left unconverged and TRF fitted lower.
-- **What neither night tests is the A0V source** (`--stellar`), which is still
-  untried under TRF; until it is, L-BFGS-B stays the default.
+- **TRF is the default since 2026-12-20**, after the A0V source too: on DCT 2018
+  with `--stellar` it left 8-12 rows unconverged against 62-84, at the same median
+  z (1.411-1.416 K, 1.336 H) in 67-70% of the wall time. Over eight band-nights
+  (DCT 2018 with and without the blaze, McDonald 2015-12-01, the A0V source) the
+  rows where TRF ends higher than L-BFGS-B moved z by at most +0.022 and a log
+  column by at most 0.04. Its one weakness there was a stellar velocity walking
+  along a flat direction, which `stellar_velocity_min_chi` now pins. `--solver
+  lbfgsb` reproduces earlier runs; a record without `solver` used L-BFGS-B. The
+  runs behind this, the velocity rule, the catalogue-velocity test, the wide
+  constant bound and the suspect rule re-scored on every run
+  (`suspect_current_rule`) are in `docs/igrins_defaults_2026-12-20.json`
+  (`benchmarks/igrins_night_report.py`).
 
 **`--jitter proportional` is opt-in and not the default** (variance sigma^2 +
 (j model)^2, a fractional error; `OrderObjective(jitter=)`). Tried on DCT 2018,
@@ -493,6 +520,14 @@ column and airmass slope within 0.0016 -- it is not the per-night systematic
   It cannot be recomputed afterwards: it is cut against the unclipped model, and
   the final continuum, refitted without those pixels, sits higher and flags about
   1.7x as many (3.3% against 2.0%).
+- **A science run does not reproduce to the last digit, and the clip amplifies
+  it.** Three runs of frame 0059 on the published calibrations (2026-12-20, two
+  with the same code and a warm cache) gave frame water shifts up to 9e-4 apart in
+  H and 4.5e-4 in K, with two to four `--clip-sigma` pixels flipping between runs
+  -- the GPU's last-bit differences decide a pixel sitting at the 3-sigma line,
+  and a flipped pixel moves the clipped shift. The corrected spectrum moved by
+  under 0.05 sigma on reliable pixels. Compare science runs at that tolerance,
+  not bit for bit.
 - **A science run is stale once its calibration is rebuilt.** The first
   `science_dct2018*` products predated the K calibration rebuilt after the
   zenith-angle fix; rerun, the water shifts moved by at most 4e-4 and the

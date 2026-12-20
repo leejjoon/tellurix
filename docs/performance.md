@@ -36,8 +36,21 @@ solver the commits are worth 1.37x in K and 1.36x in H:
 - **Under TRF the covariance is the expected Hessian** from the residual Jacobian
   (a5e745a), so the 1.25 s Hessian compile per order is gone.
 
-**The solver.** `--solver trf` (bounded least squares, ef855cf; opt-in, L-BFGS-B
-stays the default) takes about a tenth of L-BFGS-B's iterations (K: 18k against
+**Batching frames was measured, not built** (2026-12-20). The TRF K night spends
+about 60 s of row time per pass in its three stages, 18k iterations at ~3.4 ms each,
+and makes two passes. `benchmarks/igrins_batch_probe.py` times one order's
+residual and Jacobian: 1.0-1.1 ms per frame one at a time, 0.31-0.33 ms per frame for all ten
+frames in one vmapped call (K80, 19 parameters, 2043 pixels). So only ~1 ms of
+each 3.4 ms iteration is the model, and batching the evaluations behind scipy's
+solver would save about a fifth of the fitting time, some 25 s of the night. The
+rest is scipy's own work on the host. The large gain needs the solver on the device:
+a bounded Levenberg-Marquardt under `lax.while_loop`, vmapped over an order's
+frames, could bring the stages from ~120 s to a few seconds. It would not reproduce
+scipy's TRF iterate for iterate, so it needs the same night-by-night validation
+TRF had before becoming the default.
+
+**The solver.** `--solver trf` (bounded least squares, ef855cf; opt-in when
+measured, the default since 2026-12-20) takes about a tenth of L-BFGS-B's iterations (K: 18k against
 224k over the three stages) and leaves far fewer order-frames unconverged: K 5
 against 78, H 11 against 87. Its final objective is lower by more than 0.5 on 60 K
 and 49 H rows and higher by more than 0.5 on 5 K rows and on no H row. Those five

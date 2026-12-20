@@ -1016,6 +1016,7 @@ residual at the Brackett lines is already at the noise.
 
 ### With the lamp blaze (2026-12-20)
 
+The runs are in `docs/igrins_defaults_2026-12-20.json` (`a0v_*`).
 Remeasured on DCT 2018 with the night's lamp blaze divided out (the driver's
 default since 2026-12-19), A0V source, vsini 150 km/s, both solvers. The orders
 split in two. Shifting the broadened A0V model to either +-60 km/s bound and
