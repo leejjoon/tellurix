@@ -61,7 +61,7 @@ import numpy as np
 
 from tellurix.download import DataPaths
 from tellurix_igrins.standard import (
-    ORDER_RULE, PHYSICS, StandardFitSettings, build_order_context, fit_one, run_provenance,
+    ORDER_RULE, PHYSICS, StandardFitSettings, build_order_context, fit_frames, run_provenance,
     stages_for,
 )
 
@@ -148,11 +148,12 @@ def main() -> None:
                         help="where each fit's continuum starts: the order's median level "
                              "(default, as before the choice existed) or a least-squares fit "
                              "of the log flux, which shortens the continuum stage")
-    parser.add_argument("--solver", choices=("lbfgsb", "trf"), default="trf",
+    parser.add_argument("--solver", choices=("lbfgsb", "trf", "lm"), default="trf",
                         help="each stage's minimizer: bounded least squares (trust-region "
                              "reflective; default since 2026-12-20), which converges where "
-                             "L-BFGS-B stalls on correlated parameters, or L-BFGS-B, which "
-                             "every run before then used")
+                             "L-BFGS-B stalls on correlated parameters; L-BFGS-B, which "
+                             "every run before then used; or lm, a bounded Levenberg-Marquardt "
+                             "on the device that fits each order's frames together (opt-in)")
     parser.add_argument("--jitter", choices=("constant", "proportional"), default="constant",
                         help="the extra noise the likelihood fits: constant in flux (default, as "
                              "before the choice existed) or proportional to the model")
@@ -310,35 +311,35 @@ def main() -> None:
         carrying = sum(number in o.orders for o in observations)
         second_pass = master is not None or (args.fixed_pattern
                                              and carrying >= args.fixed_pattern_min_frames)
-        for observation in observations:
-            if context is None:
-                try:
-                    if prepared is not None and prepared[0] is observation:
-                        future, prepared = prepared[1], None
-                        context = future.result()
-                    else:
-                        context = build_order_context(observation, number, settings, paths,
-                                                      profile, stellar)
-                    setup_total += context["setup_seconds"]
-                except (RuntimeError, ValueError) as exc:
-                    # The window belongs to the order, so a failure here is
-                    # usually shared; try the next frame anyway, because a bad
-                    # extraction in one frame is not a property of the order.
-                    failures[id(observation)].append({"order": number, "error": str(exc)})
-                    print(f"  order {number:3d}  {observation.path.name[5:18]}  skipped: {exc}")
-                    continue
-            began = time.time()
+        remaining = list(observations)
+        while context is None and remaining:
+            observation = remaining[0]
             try:
-                row, objective = fit_one(context, observation, settings, objective,
-                                         write_arrays=not second_pass,
-                                         blaze=flat_blaze, blaze_fallback=blaze_fallback,
-                                         output_dir=args.output_dir)
+                if prepared is not None and prepared[0] is observation:
+                    future, prepared = prepared[1], None
+                    context = future.result()
+                else:
+                    context = build_order_context(observation, number, settings, paths,
+                                                  profile, stellar)
+                setup_total += context["setup_seconds"]
             except (RuntimeError, ValueError) as exc:
+                # The window belongs to the order, so a failure here is
+                # usually shared; try the next frame anyway, because a bad
+                # extraction in one frame is not a property of the order.
                 failures[id(observation)].append({"order": number, "error": str(exc)})
                 print(f"  order {number:3d}  {observation.path.name[5:18]}  skipped: {exc}")
-                continue
-            row["seconds"] = round(time.time() - began, 1)
-            first_pass.append((observation, row))
+                remaining.pop(0)
+        outcomes, objective = (fit_frames(context, remaining, settings, objective,
+                                          write_arrays=not second_pass, blaze=flat_blaze,
+                                          blaze_fallback=blaze_fallback,
+                                          output_dir=args.output_dir, pad_to=len(observations))
+                               if context is not None else ([], None))
+        for observation, outcome in outcomes:
+            if isinstance(outcome, Exception):
+                failures[id(observation)].append({"order": number, "error": str(outcome)})
+                print(f"  order {number:3d}  {observation.path.name[5:18]}  skipped: {outcome}")
+            else:
+                first_pass.append((observation, outcome))
 
         # Second pass. The night's other frames measure this order's fixed
         # instrument response, which is the dominant residual at the red edge;
@@ -359,17 +360,15 @@ def main() -> None:
                     [r["_fractional_residual"] for _, r in first_pass],
                     smooth_pixels=args.pattern_smooth_pixels)
             corrected = []
-            for (observation, previous), pattern in zip(first_pass, patterns):
-                began = time.time()
-                try:
-                    row, objective = fit_one(context, observation, settings, objective,
-                                             response=pattern, blaze=flat_blaze,
-                                             blaze_fallback=blaze_fallback,
-                                             output_dir=args.output_dir)
-                except (RuntimeError, ValueError) as exc:
-                    failures[id(observation)].append({"order": number, "error": str(exc)})
+            outcomes, objective = fit_frames(
+                context, [observation for observation, _ in first_pass], settings, objective,
+                responses=patterns, blaze=flat_blaze, blaze_fallback=blaze_fallback,
+                output_dir=args.output_dir, pad_to=len(observations))
+            for (observation, previous), (_, row) in zip(first_pass, outcomes):
+                if isinstance(row, Exception):
+                    failures[id(observation)].append({"order": number, "error": str(row)})
                     continue
-                row["seconds"] = round(previous["seconds"] + time.time() - began, 1)
+                row["seconds"] = round(previous["seconds"] + row["seconds"], 1)
                 row["residual_rms_over_noise_uncorrected"] = previous["residual_rms_over_noise"]
                 row["_record"]["response_pattern_rms"] = row["response_pattern_rms"]
                 corrected.append((observation, row))

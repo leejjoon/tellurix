@@ -12,6 +12,7 @@ import numpy as np
 from scipy.optimize import least_squares, minimize
 
 from .compiled import hoist_constants
+from .levenberg_marquardt import STATUS_MESSAGES, bounded_levenberg_marquardt
 from .model import ArrayOpacityBackend, LinearizedOpacityBackend, TelluricModel
 from .types import SpectralOrder, TelluricParameters
 
@@ -22,6 +23,7 @@ def _pack_value_and_gradient(value, gradient):
 
 
 _MAX_PROJECTED_SCALED_GRADIENT = 1.0
+SOLVERS = ("lbfgsb", "trf", "lm")
 
 
 class _GivenCrossSections:
@@ -346,6 +348,7 @@ class OrderObjective:
 
         self._residual_source = residuals
         self._residual_functions = None
+        self._device_solver_function = None
 
     def _bind(self, order: SpectralOrder) -> None:
         self.order = order
@@ -467,6 +470,30 @@ class OrderObjective:
                 constants, jax.jit(run), jax.jit(jax.jacfwd(run, argnums=1)))
         return self._residual_functions
 
+    def _device_solver(self):
+        # The whole Levenberg-Marquardt loop compiled as one call, vmapped over
+        # a batch of frames: their data, start, bounds and scaling are operands
+        # with a leading batch axis, the model's hoisted arrays are shared. One
+        # compilation per batch size serves every stage and every frame.
+        constants, run, _ = self._residual_compiled()
+        if self._device_solver_function is None:
+            def solve(constants, x0, lower, upper, center, scales, *data):
+                def with_value(scaled):
+                    residual = run(constants, center + scales * scaled, *data)
+                    return residual, residual
+
+                def residual_and_jacobian(scaled):
+                    jacobian, residual = jax.jacfwd(with_value, has_aux=True)(scaled)
+                    return residual, jacobian
+
+                return bounded_levenberg_marquardt(
+                    residual_and_jacobian, x0, lower, upper,
+                    ftol=1.0e-12, xtol=1.0e-12, gtol=1.0e-10, max_evaluations=1000)
+
+            self._device_solver_function = jax.jit(
+                jax.vmap(solve, in_axes=(None,) + (0,) * (5 + len(self._data))))
+        return constants, self._device_solver_function
+
     def residuals(self, vector: np.ndarray) -> np.ndarray:
         """Residual vector whose half sum of squares is the objective."""
         constants, run, _ = self._residual_compiled()
@@ -478,7 +505,8 @@ class OrderObjective:
         return np.asarray(jacobian(constants, np.asarray(vector, dtype=float), *self._data),
                           dtype=float)
 
-    def fisher_information(self, vector: np.ndarray) -> np.ndarray:
+    def fisher_information(self, vector: np.ndarray, residual: np.ndarray | None = None,
+                           jacobian: np.ndarray | None = None) -> np.ndarray:
         """Expected Hessian of the objective (Gauss-Newton), from :meth:`jacobian`.
 
         Every parameter but the jitter moves only the model, and the jitter only
@@ -493,12 +521,20 @@ class OrderObjective:
         where the jitter is far below the noise and the Hessian follows the
         realized residuals rather than their expectation. It needs no second
         derivatives, so no Hessian compilation (1.25 s an IGRINS order).
+
+        ``residual`` and ``jacobian``, when given, are taken as those at
+        ``vector`` -- the device solver already holds both at its answer, so
+        its covariance needs no separate Jacobian compilation.
         """
         vector = np.asarray(vector, dtype=float)
         pixels = int(np.asarray(self._data[0]).size)
+        if jacobian is None:
+            jacobian = self.jacobian(vector)
         if self.jitter == "proportional":
-            return self._fisher_from_both_blocks(vector, pixels)
-        whitened = np.array(self.jacobian(vector)[:pixels])
+            if residual is None:
+                residual = self.residuals(vector)
+            return self._fisher_from_both_blocks(np.asarray(residual), np.asarray(jacobian), pixels)
+        whitened = np.array(np.asarray(jacobian)[:pixels])
         jitter = self.codec.names.index("log_jitter")
         whitened[:, jitter] = 0.0
         information = whitened.T @ whitened
@@ -508,15 +544,15 @@ class OrderObjective:
         information[jitter, jitter] = 0.5 * float(np.sum(np.where(mask, fraction**2, 0.0)))
         return information
 
-    def _fisher_from_both_blocks(self, vector: np.ndarray, pixels: int) -> np.ndarray:
+    @staticmethod
+    def _fisher_from_both_blocks(residual: np.ndarray, jacobian: np.ndarray,
+                                 pixels: int) -> np.ndarray:
         # A proportional jitter puts the model into the variance, so every
         # parameter moves both the mean and the variance and the information
         # has cross terms: sum dmu dmu^T / v + 1/2 sum g g^T, g = dv / v. Both
         # come out of the residual Jacobian's two blocks. With n = sqrt(log(v /
         # sigma**2)), dn = g / (2 n), so g = 2 n dn; with r = (f - mu) / sqrt(v),
         # dr = -dmu / sqrt(v) - r g / 2, so dmu / sqrt(v) = -(dr + r g / 2).
-        residual = self.residuals(vector)
-        jacobian = self.jacobian(vector)
         r, n = residual[:pixels, None], residual[pixels:, None]
         g = 2.0 * n * jacobian[pixels:]
         mean = -(jacobian[:pixels] + 0.5 * r * g)
@@ -620,37 +656,21 @@ def fit_order(
     from the Jacobian it already has (:meth:`OrderObjective.fisher_information`),
     so ``covariance=True`` compiles no Hessian.
     """
-    if solver not in ("lbfgsb", "trf"):
-        raise ValueError(f"unknown solver {solver!r}; use 'lbfgsb' or 'trf'")
+    if solver not in SOLVERS:
+        raise ValueError(f"unknown solver {solver!r}; use one of {', '.join(SOLVERS)}")
 
     if objective is None:
         objective = OrderObjective(model, order, len(np.asarray(initial.continuum_coeffs)),
                                    stellar_broadening="stellar_broadening_kms" in bounds)
     elif objective.model is not model or objective.order is not order:
         raise ValueError("the compiled objective was built for a different model or order")
+    if solver == "lm":
+        return fit_orders(model, [order], [initial], [bounds], objective,
+                          covariance=covariance)[0]
     codec = objective.codec
-    if codec.continuum_size != len(np.asarray(initial.continuum_coeffs)):
-        raise ValueError("the compiled objective was built for a different continuum degree")
     names = list(codec.names)
-    missing = [name for name in names if name not in bounds]
-    if missing:
-        raise ValueError(f"missing parameter bounds: {', '.join(missing)}")
-
-    full_initial = codec.pack(initial)
-    bound_array = np.asarray([bounds[name] for name in names], dtype=float)
-    if np.any(np.isnan(bound_array)) or np.any(bound_array[:, 0] > bound_array[:, 1]):
-        raise ValueError("parameter bounds must be ordered and not NaN")
-    if np.any(~np.isfinite(full_initial)):
-        raise ValueError("initial parameters must be finite")
-    full_initial = np.clip(full_initial, bound_array[:, 0], bound_array[:, 1])
-    free = bound_array[:, 0] < bound_array[:, 1]
-    fixed = ~free
-    full_initial[fixed] = bound_array[fixed, 0]
-    free_indices = np.flatnonzero(free)
-    scales = np.asarray(
-        [_parameter_scale(names[index], *bound_array[index]) for index in free_indices]
-    )
-    center = full_initial.copy()
+    center, bound_array, free_indices, all_scales = _prepare_bounds(codec, initial, bounds)
+    scales = all_scales[free_indices]
     initial_scaled = np.zeros(len(free_indices))
     scaled_bounds = [
         ((bound_array[index, 0] - center[index]) / scale,
@@ -750,15 +770,46 @@ def fit_order(
 
         result = FixedResult()
 
-    parameters = codec.unpack(jnp.asarray(final_vector))
+    return _finish_fit(objective, order, final_vector, free_indices, bound_array, covariance,
+                       converged=converged, message=message, value=float(result.fun),
+                       iterations=int(result.nit),
+                       curvature=(lambda: objective.fisher_information(final_vector))
+                       if solver == "trf" and free_indices.size else None)
+
+
+def _prepare_bounds(codec, initial, bounds):
+    """Start, bound array, free indices and per-parameter scale of one fit."""
+    if codec.continuum_size != len(np.asarray(initial.continuum_coeffs)):
+        raise ValueError("the compiled objective was built for a different continuum degree")
+    names = list(codec.names)
+    missing = [name for name in names if name not in bounds]
+    if missing:
+        raise ValueError(f"missing parameter bounds: {', '.join(missing)}")
+    full_initial = codec.pack(initial)
+    bound_array = np.asarray([bounds[name] for name in names], dtype=float)
+    if np.any(np.isnan(bound_array)) or np.any(bound_array[:, 0] > bound_array[:, 1]):
+        raise ValueError("parameter bounds must be ordered and not NaN")
+    if np.any(~np.isfinite(full_initial)):
+        raise ValueError("initial parameters must be finite")
+    full_initial = np.clip(full_initial, bound_array[:, 0], bound_array[:, 1])
+    free = bound_array[:, 0] < bound_array[:, 1]
+    full_initial[~free] = bound_array[~free, 0]
+    # A pinned parameter's scale is 1 and its scaled bounds are (0, 0).
+    scales = np.asarray([_parameter_scale(name, *bound) if is_free else 1.0
+                         for name, bound, is_free in zip(names, bound_array, free)])
+    return full_initial, bound_array, np.flatnonzero(free), scales
+
+
+def _finish_fit(objective, order, final_vector, free_indices, bound_array, covariance, *,
+                converged, message, value, iterations, curvature=None):
+    names = list(objective.codec.names)
+    parameters = objective.codec.unpack(jnp.asarray(final_vector))
     model_flux, transmission = objective.products(final_vector)
     residuals = np.asarray(order.flux) - model_flux
     if covariance:
         covariance_matrix, correlation, condition, at_bound = _uncertainty(
             objective, final_vector, free_indices, bound_array, names,
-            curvature=(objective.fisher_information(final_vector)
-                       if solver == "trf" and free_indices.size else None),
-        )
+            curvature=None if curvature is None else curvature())
     else:
         covariance_matrix, correlation, condition, at_bound = None, None, None, ()
     normalization = 0.5 * np.sum(np.where(np.asarray(order.mask), np.log(np.asarray(order.uncertainty) ** 2), 0.0))
@@ -773,6 +824,95 @@ def fit_order(
         residuals=residuals,
         success=converged,
         message=message,
-        objective=float(result.fun + normalization),
-        iterations=int(result.nit),
+        objective=float(value + normalization),
+        iterations=int(iterations),
     )
+
+
+def fit_orders(
+    model: TelluricModel,
+    orders: Sequence[SpectralOrder],
+    initials: Sequence[TelluricParameters],
+    bounds: Sequence[Mapping[str, tuple[float, float]]],
+    objective: OrderObjective,
+    covariance: bool = True,
+    pad_to: int | None = None,
+) -> list[FitResult]:
+    """Fit several observations of one order at once, on the device.
+
+    The frames must sample the same wavelengths with the same source -- what
+    :meth:`OrderObjective.rebind` checks -- and each gets its own start and
+    bounds, so each its own free set. All of them are solved by one compiled
+    bounded Levenberg-Marquardt call (:mod:`tellurix.levenberg_marquardt`),
+    vmapped over the frames: the loop never returns to the host, and the
+    frames' model evaluations share each kernel launch.
+
+    A vmapped loop runs until its slowest member stops, so one frame at the
+    evaluation cap holds up the batch. The batch size is a shape, so a batch of
+    another size compiles afresh; ``pad_to`` fills the batch with pinned copies
+    of the first frame, which stop before their first iteration. ``objective``
+    is left bound to the last order.
+
+    Success means what it means under TRF: the solver stopped on a tolerance
+    and the projected scaled gradient is within the same limit. The covariance
+    is the expected Hessian from the solver's own final Jacobian.
+    """
+    if not (len(orders) == len(initials) == len(bounds)):
+        raise ValueError("orders, initials and bounds must be the same length")
+    if not orders:
+        return []
+    if objective.model is not model:
+        raise ValueError("the compiled objective was built for a different model")
+    codec = objective.codec
+    prepared = [_prepare_bounds(codec, initial, bound) for initial, bound in zip(initials, bounds)]
+    data = []
+    for order in orders:
+        objective.rebind(order)
+        data.append(objective._data)
+    size = max(len(orders), int(pad_to or 0))
+    count = len(codec.names)
+    centers = np.stack([p[0] for p in prepared])
+    scales = np.stack([p[3] for p in prepared])
+    lower = (np.stack([p[1][:, 0] for p in prepared]) - centers) / scales
+    upper = (np.stack([p[1][:, 1] for p in prepared]) - centers) / scales
+    extra = size - len(orders)
+    if extra:
+        centers = np.concatenate([centers, np.repeat(centers[:1], extra, axis=0)])
+        scales = np.concatenate([scales, np.ones((extra, count))])
+        lower = np.concatenate([lower, np.zeros((extra, count))])
+        upper = np.concatenate([upper, np.zeros((extra, count))])
+        data = data + [data[0]] * extra
+    stacked = [jnp.stack([frame[index] for frame in data]) for index in range(len(data[0]))]
+    constants, solve = objective._device_solver()
+    solved = jax.device_get(solve(constants, np.zeros((size, count)), lower, upper,
+                                  centers, scales, *stacked))
+
+    results = []
+    for index, order in enumerate(orders):
+        objective.rebind(order)
+        center, bound_array, free_indices, scale = prepared[index]
+        scaled = np.asarray(solved["x"][index], dtype=float)
+        residual = np.asarray(solved["residual"][index], dtype=float)
+        scaled_jacobian = np.asarray(solved["jacobian"][index], dtype=float)
+        status = int(solved["status"][index])
+        gradient = scaled_jacobian.T @ residual
+        gradient_norm = float(np.max(np.abs(_projected_gradient(
+            scaled[free_indices], gradient[free_indices],
+            lower[index, free_indices], upper[index, free_indices])), initial=0.0))
+        converged = status > 0 and gradient_norm <= _MAX_PROJECTED_SCALED_GRADIENT
+        message = (f"lm: {STATUS_MESSAGES[status]} "
+                   f"({int(solved['evaluations'][index])} evaluations)")
+        if status > 0 and not converged:
+            message = (f"{message}; projected scaled gradient {gradient_norm:.3g} "
+                       f"exceeds {_MAX_PROJECTED_SCALED_GRADIENT:g}")
+        final_vector = center + scale * scaled
+        jacobian = scaled_jacobian / scale
+        results.append(_finish_fit(
+            objective, order, final_vector, free_indices, bound_array, covariance,
+            converged=converged, message=message, value=0.5 * float(residual @ residual),
+            # Accepted steps, the counterpart of TRF's Jacobian count.
+            iterations=int(solved["accepted"][index]),
+            curvature=(lambda v=final_vector, r=residual, j=jacobian:
+                       objective.fisher_information(v, residual=r, jacobian=j))
+            if free_indices.size else None))
+    return results

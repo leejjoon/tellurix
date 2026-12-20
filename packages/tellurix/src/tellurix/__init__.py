@@ -18,7 +18,7 @@ from jax import config as _jax_config
 
 _jax_config.update("jax_enable_x64", True)
 
-from .fit import FitResult, OrderObjective, fit_order, log_continuum_start
+from .fit import FitResult, OrderObjective, fit_order, fit_orders, log_continuum_start
 from .record import (
     Record,
     file_sha256,
@@ -133,6 +133,7 @@ __all__ = [
     "download_mt_ckd",
     "file_sha256",
     "fit_order",
+    "fit_orders",
     "log_continuum_start",
     "ils_fingerprint",
     "ScanIdentity",

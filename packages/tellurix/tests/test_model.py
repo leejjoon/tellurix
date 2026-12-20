@@ -19,6 +19,7 @@ from tellurix import (
     TelluricModel,
     TelluricParameters,
     fit_order,
+    fit_orders,
     constant_velocity_grid,
     trim_wavenumber_grid,
 )
@@ -1353,6 +1354,104 @@ def test_least_squares_covariance_is_the_expected_information():
     variance = 1.0e-6 + np.exp(2.0 * vector[jitter])
     expected = 0.5 * 160 * (2.0 * np.exp(2.0 * vector[jitter]) / variance) ** 2
     assert information[jitter, jitter] == pytest.approx(expected, rel=1e-12)
+
+
+def test_device_solver_reaches_the_trf_minimum_with_the_same_covariance():
+    model, order, bounds = _jitter_free_fixture()
+    objective = OrderObjective(model, order, 3)
+    initial = params(scale=0.0)
+    reference = fit_order(model, order, initial, bounds, objective=objective, solver="trf")
+    result = fit_order(model, order, initial, bounds, objective=objective, solver="lm")
+
+    assert result.success, result.message
+    assert result.message.startswith("lm: ")
+    assert result.objective <= reference.objective + 1e-6
+    recovered = np.asarray([result.parameters.log_column_scales["H2O"],
+                            result.parameters.velocity_kms, result.parameters.lsf_sigma_kms,
+                            result.parameters.continuum_coeffs[0]])
+    error = np.abs(recovered - np.asarray([0.2, 0.4, 3.0, 0.01]))
+    assert np.all(error <= np.asarray([1.0e-6, 1.0e-5, 1.0e-5, 1.0e-7])), (recovered, error)
+    # The jitter ends on its lower bound in both, and both leave it out.
+    assert result.at_bound == reference.at_bound == ("log_jitter",)
+    np.testing.assert_allclose(result.covariance, reference.covariance,
+                               rtol=1e-4, atol=1e-6 * np.abs(reference.covariance).max())
+
+
+def test_batched_device_fits_match_each_frame_fitted_alone():
+    model, order, bounds = _jitter_free_fixture()
+    rng = np.random.default_rng(11)
+    frames = [SpectralOrder(order.wavelength_vacuum_nm,
+                            np.asarray(order.flux) * (1.0 + 0.002 * rng.standard_normal(160)),
+                            order.uncertainty, zenith_angle_deg=angle)
+              for angle in (10.0, 30.0, 45.0)]
+    # Each frame its own free set: the second has its velocity pinned, the
+    # third a column bound its answer will rest on (its airmass alone puts
+    # the scale near -0.15).
+    frame_bounds = [dict(bounds), {**bounds, "velocity_kms": (0.4, 0.4)},
+                    {**bounds, "H2O": (-1.0, -0.2)}]
+    initials = [params(scale=0.0), params(scale=0.0)._replace(velocity_kms=0.4),
+                params(scale=0.0)]
+    objective = OrderObjective(model, frames[0], 3)
+    batched = fit_orders(model, frames, initials, frame_bounds, objective, pad_to=5)
+    for frame, initial, bound, together in zip(frames, initials, frame_bounds, batched):
+        alone = fit_order(model, frame, initial, bound,
+                          objective=objective.rebind(frame), solver="lm")
+        assert together.success and alone.success, (together.message, alone.message)
+        assert together.objective == pytest.approx(alone.objective, rel=1e-10)
+        np.testing.assert_allclose(objective.codec.pack(together.parameters),
+                                   objective.codec.pack(alone.parameters), rtol=1e-8, atol=1e-10)
+    assert batched[1].parameters.velocity_kms == 0.4
+    assert batched[2].parameters.log_column_scales["H2O"] == pytest.approx(-0.2)
+    assert "H2O" in batched[2].at_bound
+
+
+def test_device_solver_rejects_non_finite_trial_points():
+    from tellurix.levenberg_marquardt import bounded_levenberg_marquardt
+
+    # Rosenbrock as residuals, undefined beyond x0 = 1.5: an undamped first
+    # step from (-1.2, 1) overshoots into it.
+    def residual_and_jacobian(x):
+        def residual(x):
+            value = jnp.stack([10.0 * (x[1] - x[0] ** 2), 1.0 - x[0]])
+            return jnp.where(x[0] > 1.5, jnp.nan, value)
+        return residual(x), jax.jacfwd(residual)(x)
+
+    solved = jax.jit(lambda x0: bounded_levenberg_marquardt(
+        residual_and_jacobian, x0, jnp.array([-5.0, -5.0]), jnp.array([5.0, 5.0]),
+        initial_damping=1.0e-8))(jnp.array([-1.2, 1.0]))
+    assert int(solved["status"]) > 0
+    np.testing.assert_allclose(np.asarray(solved["x"]), [1.0, 1.0], atol=1e-8)
+    # A bound the minimum lies beyond: the answer rests on it.
+    solved = bounded_levenberg_marquardt(
+        residual_and_jacobian, jnp.array([-1.2, 1.0]), jnp.array([-5.0, -5.0]),
+        jnp.array([0.5, 5.0]))
+    assert int(solved["status"]) > 0
+    np.testing.assert_allclose(np.asarray(solved["x"]), [0.5, 0.25], atol=1e-8)
+
+
+def test_device_solver_holds_a_bound_parameter_whose_step_points_outward():
+    from tellurix.levenberg_marquardt import bounded_levenberg_marquardt
+
+    # Two parameters correlated at 0.99, the second on its upper bound. Its
+    # gradient points inward (descent lowers it), yet the coupled Gauss-Newton
+    # step raises it, so clipping that step leaves one the model says goes
+    # uphill. That rejected every other step on IGRINS K95; held and re-solved,
+    # the first step is taken.
+    curvature = np.array([[1.0, 0.99], [0.99, 1.0]])
+    design = np.linalg.cholesky(curvature).T
+    start = np.array([0.0, 1.0])
+    target = np.linalg.solve(design.T, curvature @ start - np.array([1.0, 0.1]))
+
+    def residual_and_jacobian(x):
+        return jnp.asarray(design) @ x - jnp.asarray(target), jnp.asarray(design)
+
+    lower, upper = jnp.array([-100.0, -100.0]), jnp.array([100.0, 1.0])
+    first = bounded_levenberg_marquardt(residual_and_jacobian, jnp.asarray(start), lower, upper,
+                                        max_evaluations=2)
+    assert int(first["accepted"]) == 1
+    solved = bounded_levenberg_marquardt(residual_and_jacobian, jnp.asarray(start), lower, upper)
+    assert int(solved["status"]) > 0 and int(solved["evaluations"]) <= 6
+    np.testing.assert_allclose(np.asarray(solved["x"]), [-1.0, 1.0], atol=1e-10)
 
 
 def test_a_proportional_jitter_scales_with_the_model_and_keeps_its_information_exact():

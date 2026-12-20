@@ -92,6 +92,7 @@ def test_a_whole_frame_summary_supersedes_the_shards_left_beside_it(tmp_path):
 def test_the_fit_uses_lbfgsb_unless_told_otherwise():
     assert StandardFitSettings().solver == "trf"
     assert StandardFitSettings(solver="trf").solver == "trf"
+    assert StandardFitSettings(solver="lm").solver == "lm"
     with pytest.raises(ValueError, match="unknown solver"):
         StandardFitSettings(solver="newton")
 
@@ -159,3 +160,46 @@ def test_a_resolved_line_constrains_the_velocity_and_a_continuum_sized_wing_does
     noisy = stellar_velocity_sensitivity(*reversed(_grid_and_source(150.0)),
                                          _order_for_sensitivity(0.02), 9)
     assert noisy == pytest.approx(narrow / 2.0)
+
+
+def test_a_frame_that_cannot_start_is_reported_without_costing_the_batch(monkeypatch):
+    import tellurix  # noqa: F401  (x64 before anything numeric)
+    from tellurix import (ArrayOpacityBackend, AtmosphereProfile, OrderObjective, SpectralOrder,
+                          TelluricModel, TelluricParameters)
+    from tellurix_igrins import standard
+
+    nu = np.geomspace(4300.0, 4310.0, 512)
+    profile = AtmosphereProfile(pressure_edges_bar=[0.1, 0.5, 1.0], temperature_k=[240.0, 280.0],
+                                altitude_km=[10.0, 2.0], vmr={"H2O": [2.0e-4, 5.0e-3]})
+    line = np.exp(-0.5 * ((nu - 4305.0) / 0.035) ** 2) * 2.0e-23
+    model = TelluricModel(profile, nu, ArrayOpacityBackend({"H2O": np.vstack([line, 1.1 * line])}))
+    wavelength = np.linspace(1.0e7 / nu[-20], 1.0e7 / nu[20], 160)
+    start = TelluricParameters({"H2O": 0.0}, 0.0, 0.0, 3.0, np.zeros(3), np.log(1.0e-3))
+    truth = start._replace(log_column_scales={"H2O": 0.2})
+    flux = np.asarray(model.predict(SpectralOrder(wavelength, np.ones(160), np.full(160, 1e-3)),
+                                    truth))
+    order = SpectralOrder(wavelength, flux, np.full(160, 1.0e-3))
+    objective = OrderObjective(model, order, 3)
+    settings = StandardFitSettings(solver="lm", stellar="flat", continuum_degree=2,
+                                   covariance=False)
+    context = {"model": model, "fit_model": model, "free_species": ["H2O"]}
+
+    def prepare(context, observation, settings, objective_, **_):
+        # The middle frame's start is not finite, which fit_orders refuses.
+        jitter = np.nan if observation == "bad" else np.log(1.0e-3)
+        return SimpleNamespace(order=order, parameters=start._replace(log_jitter=jitter),
+                               objective=objective, degree=2, fixed={}, fit_stellar=False,
+                               timing={}, clock=[0.0])
+
+    def finish(context, observation, settings, frame, result, stages, **_):
+        return {"water": float(result.parameters.log_column_scales["H2O"]), "stages": stages}
+
+    monkeypatch.setattr(standard, "_prepare_frame", prepare)
+    monkeypatch.setattr(standard, "_finish_frame", finish)
+    outcomes, _ = standard.fit_frames(context, ["good", "bad", "also good"], settings, None,
+                                      pad_to=3)
+    assert [o for o, _ in outcomes] == ["good", "bad", "also good"]
+    assert isinstance(outcomes[1][1], ValueError)
+    for _, row in (outcomes[0], outcomes[2]):
+        assert row["water"] == pytest.approx(0.2, abs=1e-6)
+        assert [s["stage"] for s in row["stages"]] == list(stages_for("flat"))

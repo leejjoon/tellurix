@@ -169,6 +169,18 @@ The runs behind these numbers are in `docs/igrins_blaze_default.json`
   constant bound and the suspect rule re-scored on every run
   (`suspect_current_rule`) are in `docs/igrins_defaults_2026-12-20.json`
   (`benchmarks/igrins_night_report.py`).
+- **`--solver lm` fits an order's frames together on the GPU** (opt-in since
+  2026-12-20): a bounded Levenberg-Marquardt under `lax.while_loop`
+  (`tellurix.fit_orders`), every stage of an order's frames one call
+  (`fit_frames`; `fit_one` is `_prepare_frame`, the stages and `_finish_frame`).
+  A warm DCT 2018 night takes 96 s (K) and 116 s (H) against TRF's 211 s and
+  300 s, at the same median z and unconverged counts within the run-to-run scatter
+  on the same eight band-nights (`docs/igrins_device_solver_2026-12-20.json`). It
+  does not reproduce TRF iterate for iterate: along the continuum's ill-conditioned
+  direction (McDonald H104) or in a barely constrained CO2 column (H116, H118) it
+  can end elsewhere, by up to 0.66 in objective. A stage's `seconds` is the
+  batch's time shared equally (`batch_seconds`, `batch_frames` alongside), and the
+  batch is padded to the run's frame count so a failed frame compiles nothing new.
 
 **`--jitter proportional` is opt-in and not the default** (variance sigma^2 +
 (j model)^2, a fractional error; `OrderObjective(jitter=)`). Tried on DCT 2018,

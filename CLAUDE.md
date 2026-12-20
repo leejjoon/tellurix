@@ -226,6 +226,13 @@ many times it compiles. Two seams exist for that, and both drivers use them:
 Measured together: 61 s to 3.3 s for a three-stage fit, 8.1x end to end
 including the precompute, with fitted parameters agreeing to 1.8e-5.
 
+The least-squares solvers need not leave the device: `fit_order(...,
+solver="lm")` and `fit_orders` (several observations of one order, vmapped) run a
+bounded Levenberg-Marquardt as one `lax.while_loop` (`levenberg_marquardt.py`),
+bounds and free set as operands; on an IGRINS night it does TRF's work in a
+quarter of the stage time (`docs/performance.md`). Keep a parameter whose step
+points out of the box held, not clipped -- clipping it is what lost IGRINS K95.
+
 A third, for many profiles on one grid: `jax.jit` bakes every array a function
 closes over into its program, so a second profile on the same window compiled the
 objective afresh and the persistent cache (`tellurix.compiled.enable_compilation_cache`,

@@ -107,7 +107,9 @@ bands) on an NVIDIA RTX PRO 5000 Blackwell: 482 s to 224 s in K and 564 s to
 341 s in H against the code before 2026-12-19, compiles included, with
 `--solver trf` (the default since 2026-12-20); 351 s and 416 s with L-BFGS-B, the
 solver before then, and 172 s and 265 s when the persistent compilation cache is
-warm.
+warm. `--solver lm` (opt-in), a bounded Levenberg-Marquardt that runs on the GPU
+and fits an order's frames together, brings a warm night to 96 s in K and 116 s
+in H at the same fit quality (`docs/igrins_device_solver_2026-12-20.json`).
 
 For faster terrestrial HITRAN/AER Direct opacity with the same line and wing
 formulas, prepare the backend with:
