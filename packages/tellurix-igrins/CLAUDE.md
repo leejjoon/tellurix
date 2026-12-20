@@ -457,10 +457,26 @@ order-frames in a pattern set by the order, not the star: each order's offset
 from its frame's median repeats across four nights (H115 +45, H119 +39, H106
 -24 km/s) and follows whether its Brackett line sits at an edge of the usable
 pixels, where one wing is fitted against a degree-9 continuum. The free shift is
-absorbing a wing mismatch, so do **not** pin one velocity per frame to "fix" it
--- that moves the mismatch into the residuals. A star's velocity should come
-from the central-line orders (H98, H103, H109, H113, H120); the real fix is the
-wing, via a fixed master blaze.
+absorbing a wing mismatch -- measured without the blaze. **With the lamp blaze
+(2026-12-20) the velocity barely matters to the product**: held at each star's
+Gaia DR3 velocity less the barycentric correction on five DCT 2018 frames, z
+moved by a median 0.001 (worst H107 +0.07), the correction by 0.2-0.7% of the
+noise, and the water by under 0.01 except H111 (+0.10-0.13, further from its
+frame). **A fitted A0V velocity is not the star's**: against Gaia every
+sensitive order keeps its own offset (K82 ~+10, H103 ~-5, H109 ~-10, H107 ~+40
+km/s). The velocity is now fitted only where the star can tell
+(`stellar_velocity_sensitivity`, order-rule `stellar_velocity_min_chi` 3: the
+fit moves by under 3 sigma when the A0V model is shifted to either bound, after
+a degree-9 continuum takes what it can) and held at 0 elsewhere -- on DCT 2018
+202 of 246 K and 92 of 270 H order-frames, recorded per row as
+`stellar_velocity_fitted` and `stellar_velocity_chi`; a record without them
+predates the rule and fitted it everywhere. That took the rows on the +-60 bound
+from 53-81 to 15-16 in K and from 75 to 44 in H without moving z (median 0,
+worst H124 +0.06) or the correction (median 0.1-0.3% of the noise). The rows
+still on the bound (H101, H111, H114, H121, K78, K84, K92) are the sensitive,
+biased orders. `--stellar-velocity-kms <json>` holds given frames at given
+velocities, a diagnostic for when catalogue velocities exist
+(`docs/igrins_a0v.md`, "With the lamp blaze").
 
 **`--line-coupling`** (`StandardFitSettings.line_coupling`, recorded in the
 run's settings, physics and record config, restored from a calibration's config

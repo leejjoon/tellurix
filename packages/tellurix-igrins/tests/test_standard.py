@@ -110,3 +110,39 @@ def test_a_fit_far_off_its_neighbours_or_the_noise_is_suspect():
     # 3.6 is a healthy H row by the absolute rule; only its neighbours (~1.1) mark it.
     assert flagged[119].startswith("z 3.6 > 3x neighbours")
     assert all(r["_record"]["suspect"] == r["suspect"] for r in rows)
+
+
+def _order_for_sensitivity(noise=0.01):
+    from tellurix import SpectralOrder
+    wavelength = np.linspace(2160.0, 2190.0, 2048)
+    flux = np.full(wavelength.size, 1.0)
+    return SpectralOrder(wavelength, flux, flux * noise, mask=np.ones(wavelength.size, bool),
+                         zenith_angle_deg=30.0)
+
+
+def _grid_and_source(line_width_kms):
+    grid = np.linspace(1.0e7 / 2200.0, 1.0e7 / 2150.0, 40_000)
+    centre = 1.0e7 / 2175.0
+    width = centre * line_width_kms / 299792.458
+    return grid, 1.0 - 0.2 * np.exp(-0.5 * ((grid - centre) / width) ** 2)
+
+
+def test_a_featureless_star_cannot_tell_its_velocity():
+    from tellurix_igrins.standard import stellar_velocity_sensitivity
+    grid = np.linspace(1.0e7 / 2200.0, 1.0e7 / 2150.0, 40_000)
+    assert stellar_velocity_sensitivity(np.ones_like(grid), grid, _order_for_sensitivity(), 9) < 1e-9
+
+
+def test_a_resolved_line_constrains_the_velocity_and_a_continuum_sized_wing_does_not():
+    from tellurix_igrins.standard import stellar_velocity_sensitivity
+    order = _order_for_sensitivity()
+    narrow = stellar_velocity_sensitivity(*reversed(_grid_and_source(150.0)), order, 9)
+    # Wider than the order: all the shift does is tilt what the polynomial
+    # already describes.
+    broad = stellar_velocity_sensitivity(*reversed(_grid_and_source(20_000.0)), order, 9)
+    assert narrow > 30.0
+    assert broad < ORDER_RULE["stellar_velocity_min_chi"]
+    # Twice the noise is half the sigma.
+    noisy = stellar_velocity_sensitivity(*reversed(_grid_and_source(150.0)),
+                                         _order_for_sensitivity(0.02), 9)
+    assert noisy == pytest.approx(narrow / 2.0)
